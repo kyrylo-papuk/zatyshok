@@ -1,0 +1,321 @@
+import { useEffect, useRef, useState } from 'react';
+import { player } from '../audio/player';
+import { fmtClock, tickTimer } from '../game/controller';
+import { tickLife } from '../game/life';
+import { useLang, useTr } from '../i18n';
+import { goCafe, leaveCafe, leaveRoom, parseCode, visit } from '../net';
+import { startSocial } from '../net/social';
+import { dayKey, lessonNow, safeUrl, useApp, useLive, type PanelId } from '../state/store';
+import { Chat } from './Chat';
+import type { IconName } from './icons';
+import { Btn, cx, Icon, Toast } from './kit';
+import { Onboarding } from './Onboarding';
+import { CalmPanel } from './panels/CalmPanel';
+import { EditPanel } from './panels/EditPanel';
+import { FocusPanel } from './panels/FocusPanel';
+import { joinClubLink } from './panels/ClubsSection';
+import { FriendsPanel } from './panels/FriendsPanel';
+import { joinFriendLink } from './panels/FriendsSection';
+import { HelpPanel } from './panels/HelpPanel';
+import { MusicPanel } from './panels/MusicPanel';
+import { SchedulePanel } from './panels/SchedulePanel';
+import { SettingsPanel } from './panels/SettingsPanel';
+import { SleepPanel } from './panels/SleepPanel';
+import { WeekPanel } from './panels/WeekPanel';
+import { RoomView } from './RoomView';
+
+const L = {
+  uk: {
+    brand: 'Затишок',
+    dock: { edit: 'Кімната', focus: 'Фокус', music: 'Музика', schedule: 'Розклад', sleep: 'Сон', calm: 'Спокій', help: 'Допомога', friends: 'Друзі', week: 'Тиждень' } as Record<string, string>,
+    now: 'Зараз',
+    till: 'до',
+    next: 'Далі',
+    settings: 'Налаштування',
+    visiting: (n: string) => `Ти в гостях у ${n}`,
+    visitingSomeone: 'Ти в гостях',
+    cafeHost: (n: number) => (n ? `Ти в котокафе · друзів тут: ${n}` : 'Ти в котокафе · друзі бачать, що ти тут, і можуть прийти'),
+    cafeGuest: (n: string) => `Ти в котокафе · тут ${n}`,
+    cafe: 'Котокафе',
+    cafeTitle: 'Піти в котокафе — місце, де можна зустрітися з друзями',
+    goHome: 'Додому',
+    connecting: 'Заходимо в кімнату…',
+    connectingNote: 'Зʼєднуємо твій браузер із браузером друга. Зазвичай це кілька секунд. Господар кімнати має бути в мережі.',
+    cancel: 'Скасувати',
+    soon: (title: string, m: number) => `Через ${m} хв: ${title}`,
+    ownLink: 'Це запрошення у твою власну кімнату 🙂',
+    hintLive: 'Натисни на підлогу, стілець чи ліжко · персонажа можна перетягувати',
+    hintEdit: 'Обери предмет і клацни в кімнаті · R — повернути · Del — прибрати',
+    lang: 'EN',
+  },
+  en: {
+    brand: 'Zatyshok',
+    dock: { edit: 'Room', focus: 'Focus', music: 'Music', schedule: 'Schedule', sleep: 'Sleep', calm: 'Calm', help: 'Help', friends: 'Friends', week: 'My week' } as Record<string, string>,
+    now: 'Now',
+    till: 'until',
+    next: 'Next',
+    settings: 'Settings',
+    visiting: (n: string) => `You are visiting ${n}`,
+    visitingSomeone: 'You are visiting',
+    cafeHost: (n: number) => (n ? `You are at the cat café · friends here: ${n}` : 'You are at the cat café · your friends see you are here and can come'),
+    cafeGuest: (n: string) => `You are at the cat café · ${n} is here`,
+    cafe: 'Cat café',
+    cafeTitle: 'Go to the cat café — a place to meet your friends',
+    goHome: 'Go home',
+    connecting: 'Entering the room…',
+    connectingNote: 'Connecting your browser to your friend’s browser. It usually takes a few seconds. The room owner has to be online.',
+    cancel: 'Cancel',
+    soon: (title: string, m: number) => `In ${m} min: ${title}`,
+    ownLink: 'This is an invite to your own room 🙂',
+    hintLive: 'Tap the floor, a chair or the bed · you can drag your character',
+    hintEdit: 'Pick an item, then click in the room · R rotates · Del removes',
+    lang: 'UA',
+  },
+};
+
+const DOCK: { id: PanelId; icon: IconName }[] = [
+  { id: 'edit', icon: 'sofa' },
+  { id: 'focus', icon: 'hourglass' },
+  { id: 'music', icon: 'headphone' },
+  { id: 'schedule', icon: 'calendar' },
+  { id: 'sleep', icon: 'moon' },
+  { id: 'calm', icon: 'leaf' },
+  { id: 'help', icon: 'heart' },
+  { id: 'friends', icon: 'users' },
+  { id: 'week', icon: 'chart' },
+];
+
+const PANELS: Record<PanelId, () => React.JSX.Element> = {
+  edit: EditPanel,
+  focus: FocusPanel,
+  music: MusicPanel,
+  schedule: SchedulePanel,
+  sleep: SleepPanel,
+  calm: CalmPanel,
+  help: HelpPanel,
+  friends: FriendsPanel,
+  week: WeekPanel,
+  settings: SettingsPanel,
+};
+
+/** Re-render the calling component every `ms`. */
+function useTick(ms: number) {
+  const [, set] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => set((n) => n + 1), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+}
+
+function Clock() {
+  useTick(10_000);
+  const lang = useLang();
+  const d = new Date();
+  const time = d.toLocaleTimeString(lang === 'uk' ? 'uk-UA' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString(lang === 'uk' ? 'uk-UA' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return (
+    <span className="chip is-clock">
+      <Icon name="clock" /> {time} · {date}
+    </span>
+  );
+}
+
+function LessonChip() {
+  useTick(15_000);
+  const t = useTr(L);
+  const lessons = useApp((s) => s.lessons);
+  const cur = lessonNow(lessons);
+  if (!cur) return null;
+  const url = safeUrl(cur.lesson.link);
+  // the time first: on a narrow screen the end of the line is cut off, and the time matters most
+  const text = `${cur.now ? t.now : t.next} · ${cur.now ? t.till + ' ' + cur.lesson.end : cur.lesson.start} · ${cur.lesson.title}`;
+  return url ? (
+    <a className={cx('chip', cur.now && 'is-now')} href={url} target="_blank" rel="noopener noreferrer">
+      <Icon name="bookOpen" /> <span className="chip-text">{text}</span> <Icon name="externalLink" />
+    </a>
+  ) : (
+    <span className={cx('chip', cur.now && 'is-now')} title={text} onClick={() => useLive.getState().openPanel('schedule')}>
+      <Icon name="bookOpen" /> <span className="chip-text">{text}</span>
+    </span>
+  );
+}
+
+function FocusLabel({ fallback }: { fallback: string }) {
+  useTick(500);
+  const timer = useApp((s) => s.timer);
+  return <>{timer ? fmtClock(timer.until - Date.now()) : fallback}</>;
+}
+
+function Dock({ visiting }: { visiting: boolean }) {
+  const away = useLive((s) => !!s.place);
+  const t = useTr(L);
+  const panel = useLive((s) => s.panel);
+  const guests = useLive((s) => Object.keys(s.peers).length);
+  const timer = useApp((s) => !!s.timer);
+  const ref = useRef<HTMLElement>(null);
+  // on a phone the dock scrolls sideways while a panel is open: keep the active button in view
+  useEffect(() => {
+    ref.current?.querySelector('.dock-btn.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [panel]);
+  return (
+    <nav className="dock" ref={ref}>
+      {DOCK.map((d) => (
+        <button
+          key={d.id}
+          type="button"
+          className={cx('dock-btn', panel === d.id && 'on', d.id === 'help' && 'is-help')}
+          disabled={d.id === 'edit' && (visiting || away)}
+          onClick={() => useLive.getState().togglePanel(d.id)}
+        >
+          <Icon name={d.icon} />
+          <span>{d.id === 'focus' && timer ? <FocusLabel fallback={t.dock.focus} /> : t.dock[d.id]}</span>
+          {d.id === 'friends' && guests > 0 && <span className="dock-badge">{guests + 1}</span>}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+const reminded = new Set<string>();
+
+export function App() {
+  const t = useTr(L);
+  const lang = useLang();
+  const onboarded = useApp((s) => s.profile.onboarded);
+  const panel = useLive((s) => s.panel);
+  const net = useLive((s) => s.net);
+  const hostNick = useLive((s) => (s.hostId ? s.peers[s.hostId]?.nick : undefined));
+  const hasGuestRoom = useLive((s) => !!s.guestRoom);
+  const guestCafe = useLive((s) => s.guestRoom?.place === 'cafe');
+  const place = useLive((s) => s.place);
+  const guests = useLive((s) => Object.keys(s.peers).length);
+  const visiting = net.role === 'guest';
+  const inCafe = place === 'cafe' || (visiting && guestCafe);
+
+  // one heartbeat for the timer, the tab title and lesson reminders
+  useEffect(() => {
+    const id = setInterval(() => {
+      tickTimer();
+      tickLife();
+      const s = useApp.getState();
+      const brand = L[s.lang].brand;
+      document.title = s.timer ? `${fmtClock(s.timer.until - Date.now())} · ${brand}` : brand;
+      const cur = lessonNow(s.lessons);
+      if (cur && !cur.now) {
+        const [h, m] = cur.lesson.start.split(':').map(Number);
+        const now = new Date();
+        const mins = h * 60 + m - (now.getHours() * 60 + now.getMinutes());
+        const key = cur.lesson.id + dayKey();
+        if (mins > 0 && mins <= 5 && !reminded.has(key)) {
+          reminded.add(key);
+          useLive.getState().showToast(L[s.lang].soon(cur.lesson.title, mins));
+          player.chime();
+        }
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, []);
+
+  // invite links look like …/#/r/<code>; club links …/#/c/<code>/<interest>/<name>; friend links …/#/f/<code>/<nick>
+  useEffect(() => {
+    if (!onboarded) return;
+    startSocial();
+    const go = () => {
+      const social = location.hash.startsWith('#/c/') ? joinClubLink : location.hash.startsWith('#/f/') ? joinFriendLink : null;
+      if (social) {
+        social(location.hash, useApp.getState().lang);
+        history.replaceState(null, '', location.pathname + location.search);
+        return;
+      }
+      if (!location.hash.startsWith('#/r/')) return;
+      const code = parseCode(location.hash);
+      const cur = useLive.getState().net;
+      if (!code || cur.code === code) {
+        if (cur.role === 'host' && cur.code === code) useLive.getState().showToast(L[useApp.getState().lang].ownLink);
+        return;
+      }
+      visit(code);
+    };
+    go();
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, [onboarded]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  // a short "how to move" hint for the first seconds in the room
+  const [firstSeconds, setFirstSeconds] = useState(true);
+  useEffect(() => {
+    if (!onboarded) return;
+    const id = setTimeout(() => setFirstSeconds(false), 9000);
+    return () => clearTimeout(id);
+  }, [onboarded]);
+
+  if (!onboarded) return <Onboarding />;
+
+  const Body = panel ? PANELS[panel] : null;
+  const waiting = visiting && !hasGuestRoom;
+  return (
+    <div className={cx('app', panel && 'has-panel')}>
+      <header className="top">
+        <div className="brand">
+          <Icon name="home" /> {t.brand}
+        </div>
+        <div className="top-mid">
+          <Clock />
+          <LessonChip />
+        </div>
+        {inCafe ? (
+          <button type="button" className="top-btn is-place" onClick={place ? leaveCafe : leaveRoom} title={t.goHome}>
+            <Icon name="home" size={20} /> <span className="top-btn-label">{t.goHome}</span>
+          </button>
+        ) : (
+          <button type="button" className="top-btn is-place" onClick={goCafe} title={t.cafeTitle}>
+            <Icon name="coffee" size={20} /> <span className="top-btn-label">{t.cafe}</span>
+          </button>
+        )}
+        <button type="button" className="top-btn" onClick={() => useApp.getState().setLang(lang === 'uk' ? 'en' : 'uk')} aria-label="Language">
+          {t.lang}
+        </button>
+        <button type="button" className="top-btn" onClick={() => useLive.getState().togglePanel('settings')} aria-label={t.settings} title={t.settings}>
+          <Icon name="sliders" />
+        </button>
+      </header>
+
+      <main className="stage">
+        <div className="room-wrap">
+          <RoomView key={visiting ? 'visit:' + net.code : place ? 'place:' + place : 'home'} visiting={visiting} place={visiting ? null : place} />
+          {waiting && (
+            <div className="room-note">
+              <h2>{t.connecting}</h2>
+              <p>{t.connectingNote}</p>
+              <Btn onClick={leaveRoom}>{t.cancel}</Btn>
+            </div>
+          )}
+          {((visiting && !waiting) || place) && (
+            <div className="banner">
+              <Icon name={inCafe ? 'coffee' : 'door'} />
+              <span>{place ? t.cafeHost(guests) : inCafe ? (hostNick ? t.cafeGuest(hostNick) : t.cafe) : hostNick ? t.visiting(hostNick) : t.visitingSomeone}</span>
+              <Btn small kind="primary" icon="home" onClick={place ? leaveCafe : leaveRoom}>
+                {t.goHome}
+              </Btn>
+            </div>
+          )}
+          {!waiting && panel === 'edit' && !visiting && !place && <div className="hint">{t.hintEdit}</div>}
+          {!waiting && !panel && firstSeconds && <div className="hint">{t.hintLive}</div>}
+          {!waiting && <Chat />}
+          <Toast />
+        </div>
+        {Body && (
+          <aside className="side">
+            <Body />
+          </aside>
+        )}
+      </main>
+
+      <Dock visiting={visiting} />
+    </div>
+  );
+}

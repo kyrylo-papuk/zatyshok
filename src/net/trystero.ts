@@ -1,0 +1,158 @@
+import type { AvatarNet, RoomState } from '../game/types';
+import { sanitizeNet } from './safety';
+import type { CloseReason, SessionFactory } from './session';
+
+/**
+ * Real visits: browsers connect to each other directly (WebRTC). Public Nostr relays are used only
+ * to find each other; the room, positions and chat never pass through or get stored on a server.
+ *
+ * The owner joins with the `roles` plugin as the verified admin: only they can write the layout and
+ * remove people, and the code they share ("name~key") lets guests check that it really is them.
+ */
+const APP_ID = 'zatyshok-cozy-study-room-v1';
+export const MAX_PEOPLE = 6;
+const SEND_EVERY = 140;
+
+export const createTrysteroSession: SessionFactory = (role, code, ev) => {
+  const peers: Record<string, AvatarNet> = {};
+  let hostId: string | null = null;
+  let done = false;
+  let opened = false;
+  let self: AvatarNet | null = null;
+  let layout: RoomState | null = null;
+  let leaveRoom: (() => void) | null = null;
+  let sendSelf: ((target?: string) => void) | null = null;
+  let writeLayout: (() => void) | null = null;
+  let sendChat: ((text: string) => void) | null = null;
+  let ban: ((id: string) => void) | null = null;
+  let timer = 0;
+  let lastSent = 0;
+  let beat = 0;
+  let wait = 0;
+
+  const end = (reason: CloseReason | null) => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    clearInterval(beat);
+    clearTimeout(wait);
+    window.removeEventListener('pagehide', onHide);
+    leaveRoom?.();
+    if (reason) ev.closed(reason);
+  };
+  const onHide = () => end(null);
+  window.addEventListener('pagehide', onHide);
+
+  void (async () => {
+    const { joinRoom, roles } = await import('trystero');
+    if (done) return;
+    const room = joinRoom({ appId: APP_ID, maxUsers: MAX_PEOPLE, identity: 'local', use: [roles(role === 'host' ? { selfAsAdmin: true } : undefined)] }, code);
+    leaveRoom = () => void room.leave().catch(() => undefined);
+    if (done) return leaveRoom();
+
+    room.onError((e) => {
+      console.warn('[zatyshok] room error:', e.code, e.message);
+      if (e.code === 'room-full') end('full');
+      else if (e.code === 'banned') end('kicked');
+      else if (e.code === 'peer-connect-failed' || e.code === 'handshake-failed') ev.peerFailed();
+      else if (e.code === 'relay-failed' || e.code === 'identity-failed' || e.code === 'plugin-failed') end('error');
+    });
+
+    const me = room.makeAction<string>('me');
+    const chat = room.makeAction<string>('chat');
+    const shared = room.makeState('layout', '', { maxBytes: 65_536 }); // the library's upper limit; a full room is about 5 KB
+
+    sendSelf = (target) => {
+      if (self) void me.send(JSON.stringify(self), target ? { target } : undefined).catch(() => undefined);
+    };
+    sendChat = (text) => void chat.send(text).catch(() => undefined);
+    writeLayout = () => {
+      if (role === 'host' && layout) void shared.set(JSON.stringify(layout)).catch(() => undefined);
+    };
+    ban = (id) => void room.ban(id, { reason: 'removed by the room owner' }).catch(() => undefined);
+
+    me.onMessage((data, ctx) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(data);
+      } catch {
+        return;
+      }
+      const n = sanitizeNet(parsed);
+      if (!n) return;
+      peers[ctx.userId] = n;
+      ev.peers({ ...peers }, hostId);
+    });
+    chat.onMessage((data, ctx) => ev.chat(ctx.userId, data));
+    room.onPeerJoin((ctx) => sendSelf?.(ctx.peerId), { replay: true });
+    room.onPeerLeave((ctx) => {
+      // the same person may still be here from another tab
+      if (Object.values(room.getPeers()).some((p) => p.userId === ctx.userId)) return;
+      delete peers[ctx.userId];
+      ev.peers({ ...peers }, hostId);
+      if (role === 'guest' && ctx.userId === hostId) end('host-left');
+    });
+
+    const info = await room.getSelf();
+    if (done) return;
+    if (role === 'host') {
+      hostId = info.userId;
+      opened = true;
+      ev.open(info.roomId);
+      writeLayout();
+    } else {
+      // only the verified owner can write the layout, so whoever wrote it is the owner
+      shared.onChange(
+        (value, ctx) => {
+          if (!value) return;
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(value);
+          } catch {
+            return;
+          }
+          hostId = ctx.userId;
+          if (!opened) {
+            opened = true;
+            clearTimeout(wait);
+            ev.open(code);
+          }
+          ev.layout(parsed);
+          ev.peers({ ...peers }, hostId);
+        },
+        { replay: true },
+      );
+      wait = window.setTimeout(() => !opened && end('no-host'), 22_000);
+    }
+    sendSelf();
+    // a slow heartbeat lets everyone converge even if a message was lost
+    beat = window.setInterval(() => sendSelf?.(), 4000);
+  })().catch((e) => {
+    console.warn('[zatyshok] connection failed', e);
+    end('error');
+  });
+
+  return {
+    role,
+    setSelf(n) {
+      self = n;
+      const due = SEND_EVERY - (Date.now() - lastSent);
+      clearTimeout(timer);
+      if (due <= 0) {
+        lastSent = Date.now();
+        sendSelf?.();
+      } else
+        timer = window.setTimeout(() => {
+          lastSent = Date.now();
+          sendSelf?.();
+        }, due);
+    },
+    setLayout(room) {
+      layout = room;
+      writeLayout?.();
+    },
+    sendChat: (text) => sendChat?.(text),
+    kick: (id) => ban?.(id),
+    leave: () => end(null),
+  };
+};

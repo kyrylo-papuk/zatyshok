@@ -1,0 +1,184 @@
+import { useState } from 'react';
+import { AVATARS } from '../../game/atlas';
+import { useLang, useTr } from '../../i18n';
+import { leaveRoom, pushLayout } from '../../net';
+import { cleanNick, MAX_NICK } from '../../net/safety';
+import { useApp, useLive, type AgeGroup } from '../../state/store';
+import { AvatarPic, Btn, Card, cx, Panel, Seg } from '../kit';
+
+const L = {
+  uk: {
+    title: 'Налаштування',
+    me: 'Мій персонаж',
+    nick: 'Нікнейм',
+    save: 'Зберегти',
+    saved: 'Збережено',
+    age: 'Вік (для порад про сон)',
+    ages: { kid: 'до 13', teen: '13–17', adult: '18+' } as Record<AgeGroup, string>,
+    lang: 'Мова',
+    life: 'Жива кімната',
+    autoLife: 'Персонаж сам чимось займається, коли ти нічого не натискаєш, і нагадує про уроки',
+    kindness: 'Теплі сюрпризи: літачок за вікном, котик, добрі слова',
+    lifeHint: 'Друзі в гостях бачать, куди йде твій персонаж, але не бачать його думок і сюрпризів.',
+    data: 'Мої дані',
+    dataText: 'Кімната, розклад, сон і статистика зберігаються тільки в цьому браузері на цьому пристрої. Ми нічого не збираємо і не бачимо. Якщо очистити дані браузера, вони зникнуть.',
+    resetRoom: 'Повернути стандартну кімнату',
+    resetRoomAsk: 'Прибрати всі зміни в кімнаті й повернути стандартну?',
+    resetAll: 'Стерти все й почати спочатку',
+    resetAllAsk: 'Стерти кімнату, розклад, сон і статистику на цьому пристрої? Це не можна скасувати.',
+    about: 'Про «Затишок»',
+    aboutText: 'Затишна кімната для навчання, зроблена для українських школярів і студентів, які вчаться дистанційно. Соціальний проєкт у межах Brave Generation Fellowship.',
+    notMedical: 'Застосунок не замінює допомогу психолога, лікаря чи кризової служби.',
+    credits: 'Подяки авторам',
+    creditsText:
+      'Меблі, лампи й рослини — набір pH64 від Stacy Kendra Love (Narcissist Interactive), CC-BY 4.0. Персонажі, котики, картини, книжкові шафи й ноутбук — спільнота Liberated Pixel Cup (CC-BY-SA 3.0/4.0, CC-BY 3.0, OGA-BY 3.0). Краєвиди за вікном — CraftPix.net (OGA-BY 3.0), Luis Zuno і FabinhoSC (CC0), Vircon32 (CC-BY 4.0); літачок — zwonky (CC0). Уся графіка — з OpenGameArt.org. Музика та звуки — CC0. Шрифти Press Start 2P і Nunito — SIL OFL. Інтерфейс: NES.css і pixelarticons (MIT).',
+    artFile: 'Усі автори графіки',
+    audioFile: 'Автори музики та звуків',
+  },
+  en: {
+    title: 'Settings',
+    me: 'My character',
+    nick: 'Nickname',
+    save: 'Save',
+    saved: 'Saved',
+    age: 'Age (for sleep tips)',
+    ages: { kid: 'under 13', teen: '13–17', adult: '18+' } as Record<AgeGroup, string>,
+    lang: 'Language',
+    life: 'A living room',
+    autoLife: 'My character keeps busy when I am not pressing anything, and reminds me of lessons',
+    kindness: 'Warm surprises: a plane outside, a cat, kind words',
+    lifeHint: 'Friends who visit see where your character goes, but not its thoughts or the surprises.',
+    data: 'My data',
+    dataText: 'Your room, schedule, sleep log and statistics are kept only in this browser on this device. We collect and see nothing. Clearing the browser data removes them.',
+    resetRoom: 'Restore the default room',
+    resetRoomAsk: 'Undo every change in the room and restore the default one?',
+    resetAll: 'Erase everything and start over',
+    resetAllAsk: 'Erase the room, schedule, sleep log and statistics on this device? This cannot be undone.',
+    about: 'About Zatyshok',
+    aboutText: 'A cozy study room made for Ukrainian school and university students who study remotely. A social impact project within the Brave Generation Fellowship.',
+    notMedical: 'The app does not replace the help of a psychologist, a doctor or a crisis service.',
+    credits: 'Credits',
+    creditsText:
+      'Furniture, lamps and plants: the pH64 pack by Stacy Kendra Love (Narcissist Interactive), CC-BY 4.0. Characters, the cats, paintings, bookcases and the laptop: the Liberated Pixel Cup community (CC-BY-SA 3.0/4.0, CC-BY 3.0, OGA-BY 3.0). Views from the window: CraftPix.net (OGA-BY 3.0), Luis Zuno and FabinhoSC (CC0), Vircon32 (CC-BY 4.0); the little plane: zwonky (CC0). All art from OpenGameArt.org. Music and sounds: CC0. Fonts Press Start 2P and Nunito: SIL OFL. Interface: NES.css and pixelarticons (MIT).',
+    artFile: 'All art authors',
+    audioFile: 'Music and sound authors',
+  },
+};
+
+const base = import.meta.env.BASE_URL;
+
+export function SettingsPanel() {
+  const t = useTr(L);
+  const lang = useLang();
+  const profile = useApp((s) => s.profile);
+  const autoLife = useApp((s) => s.autoLife);
+  const kindness = useApp((s) => s.kindness);
+  const [nick, setNick] = useState(profile.nick);
+  const toast = useLive.getState().showToast;
+  const clean = cleanNick(nick);
+  const canSave = nick.trim().length >= 2 && clean.length >= 2 && clean !== profile.nick;
+
+  return (
+    <Panel title={t.title} icon="sliders">
+      <Card title={t.me}>
+        <span className="label">{t.nick}</span>
+        <form
+          className="row nowrap"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!canSave) return;
+            useApp.getState().setProfile({ nick: clean });
+            setNick(clean);
+            toast(t.saved);
+          }}
+        >
+          <input className="nes-input grow" value={nick} maxLength={MAX_NICK} aria-label={t.nick} onChange={(e) => setNick(e.target.value)} />
+          <Btn type="submit" disabled={!canSave}>
+            {t.save}
+          </Btn>
+        </form>
+        <div className="avatar-row" style={{ marginTop: 10 }}>
+          {AVATARS.map((id) => (
+            <button type="button" key={id} className={cx('avatar-opt', profile.avatar === id && 'on')} aria-pressed={profile.avatar === id} aria-label={id} onClick={() => useApp.getState().setProfile({ avatar: id })}>
+              <AvatarPic id={id} size={48} />
+            </button>
+          ))}
+        </div>
+        <span className="label" style={{ marginTop: 12 }}>
+          {t.age}
+        </span>
+        <Seg value={profile.age} onChange={(age) => useApp.getState().setProfile({ age })} options={(['kid', 'teen', 'adult'] as AgeGroup[]).map((a) => ({ value: a, label: t.ages[a] }))} />
+      </Card>
+
+      <Card title={t.lang}>
+        <Seg
+          value={lang}
+          onChange={(l) => useApp.getState().setLang(l)}
+          options={[
+            { value: 'uk', label: 'Українська' },
+            { value: 'en', label: 'English' },
+          ]}
+        />
+      </Card>
+
+      <Card title={t.life}>
+        <label className="check-row">
+          <input type="checkbox" className="nes-checkbox" checked={autoLife} onChange={(e) => useApp.getState().setAutoLife(e.target.checked)} />
+          <span>{t.autoLife}</span>
+        </label>
+        <label className="check-row">
+          <input type="checkbox" className="nes-checkbox" checked={kindness} onChange={(e) => useApp.getState().setKindness(e.target.checked)} />
+          <span>{t.kindness}</span>
+        </label>
+        <p className="small muted">{t.lifeHint}</p>
+      </Card>
+
+      <Card title={t.data} tone="cool">
+        <p>{t.dataText}</p>
+        <div className="col">
+          <Btn
+            small
+            icon="reload"
+            onClick={() => {
+              if (!confirm(t.resetRoomAsk)) return;
+              useApp.getState().resetRoom();
+              pushLayout(useApp.getState().room);
+            }}
+          >
+            {t.resetRoom}
+          </Btn>
+          <Btn
+            small
+            kind="error"
+            icon="trash"
+            onClick={() => {
+              if (!confirm(t.resetAllAsk)) return;
+              leaveRoom();
+              useLive.getState().openPanel(null);
+              useApp.getState().resetAll();
+            }}
+          >
+            {t.resetAll}
+          </Btn>
+        </div>
+      </Card>
+
+      <Card title={t.about}>
+        <p>{t.aboutText}</p>
+        <p className="muted">{t.notMedical}</p>
+      </Card>
+
+      <Card title={t.credits}>
+        <p className="small">{t.creditsText}</p>
+        <div className="col small">
+          <a href={base + 'credits/ART-CREDITS.txt'} target="_blank" rel="noopener noreferrer">
+            {t.artFile}
+          </a>
+          <a href={base + 'audio/CREDITS.txt'} target="_blank" rel="noopener noreferrer">
+            {t.audioFile}
+          </a>
+        </div>
+      </Card>
+    </Panel>
+  );
+}

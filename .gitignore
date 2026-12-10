@@ -1,0 +1,14 @@
+node_modules
+dist
+*.log
+.DS_Store
+/shots
+# files a VS Code extension put into the folder (they hold paths of this computer)
+.github/modernize/
+# local settings and secrets, if any ever appear
+.env
+.env.*
+*.local
+.vscode/
+.claude/
+__pycache__/
