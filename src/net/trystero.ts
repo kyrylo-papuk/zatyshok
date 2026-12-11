@@ -1,5 +1,5 @@
 import type { AvatarNet, RoomState } from '../game/types';
-import { sanitizeNet } from './safety';
+import { MAX_FILE, sanitizeNet, type FileMeta } from './safety';
 import type { CloseReason, SessionFactory } from './session';
 
 /**
@@ -24,6 +24,7 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
   let sendSelf: ((target?: string) => void) | null = null;
   let writeLayout: (() => void) | null = null;
   let sendChat: ((text: string) => void) | null = null;
+  let sendFile: ((data: ArrayBuffer, meta: FileMeta, onProgress?: (progress: number) => void) => Promise<void>) | null = null;
   let ban: ((id: string) => void) | null = null;
   let timer = 0;
   let lastSent = 0;
@@ -66,6 +67,22 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
       if (self) void me.send(JSON.stringify(self), target ? { target } : undefined).catch(() => undefined);
     };
     sendChat = (text) => void chat.send(text).catch(() => undefined);
+    // files go in pieces straight to each person; the least advanced of them is the progress shown
+    const file = room.makeAction<ArrayBuffer>('file');
+    sendFile = (data, meta, onProgress) => {
+      const sent = new Map<string, number>();
+      return file.send(data, {
+        metadata: { ...meta },
+        onProgress: (p, ctx) => {
+          sent.set(ctx.peerId, p);
+          onProgress?.(Math.min(...sent.values()));
+        },
+      });
+    };
+    // a file bigger than the limit is refused before it starts to arrive
+    file.onReceive((ctx) => ctx.byteLength <= MAX_FILE + 4096);
+    file.onReceiveProgress((p, ctx) => ev.fileProgress(ctx.userId, ctx.metadata, p));
+    file.onMessage((data, ctx) => ev.file(ctx.userId, data, ctx.metadata));
     writeLayout = () => {
       if (role === 'host' && layout) void shared.set(JSON.stringify(layout)).catch(() => undefined);
     };
@@ -152,6 +169,7 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
       writeLayout?.();
     },
     sendChat: (text) => sendChat?.(text),
+    sendFile: (data, meta, onProgress) => (sendFile ? sendFile(data, meta, onProgress) : Promise.reject(new Error('not connected yet'))),
     kick: (id) => ban?.(id),
     leave: () => end(null),
   };

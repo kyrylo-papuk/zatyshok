@@ -205,10 +205,14 @@ check('the top bar has a way to the café', (await cafeBtn(a).getAttribute('titl
 await cafeBtn(a).click();
 check('Anya is in the café', await until(async () => (await live(a, 'live.place')) === 'cafe' && (await live(a, 'live.net.status')) === 'open'));
 check('…the room shows the café', await until(async () => (await probe(a, 'e.room.place')) === 'cafe'));
-const cats = await probe(a, 'Object.keys(e.pets)');
-check('…with its four cats (and not her own)', cats.length === 4 && cats.every((id) => id.startsWith('cafe-cat')), cats.join(','));
+// (the cats come in with the next frame of the room)
+const cafeCats = await until(async () => {
+  const ids = await probe(a, 'Object.keys(e.pets)');
+  return ids.length === 4 && ids.every((id) => id.startsWith('cafe-cat'));
+});
+check('…with its four cats (and not her own)', cafeCats, (await probe(a, 'Object.keys(e.pets)')).join(','));
 check('…a banner says so', (await a.locator('.banner').innerText()).includes('котокафе'));
-check('…the café cannot be rearranged', await dock(a, 0).isDisabled());
+check('…she opened it, so she may rearrange it', !(await dock(a, 0).isDisabled()));
 check('…the top bar now leads home', (await cafeBtn(a).getAttribute('title')) === 'Додому');
 const deskInCafe = await a.evaluate(() => window.__game.engine.goSit(true));
 check('…she can sit down to study at the long table', deskInCafe && (await until(async () => (await probe(a, 'e.self.pose')) === 'sit', 9000)));
@@ -239,6 +243,52 @@ await b.locator('.chat-form input').fill('Какао?');
 await b.locator('.chat-form input').press('Enter');
 check('they can chat there', await until(async () => (await live(a, 'live.chat.map((m) => m.text).join("|")')).includes('Какао?')));
 
+// the café belongs to the one who opened it: Anya rearranges it, Bohdan cannot
+console.log('the café of the one who opened it');
+const press = (loc) => (phone ? loc.tap() : loc.click());
+const pressAt = async (p, x, y) => {
+  await p.locator('.room-scroll').evaluate((sc, x) => {
+    const el = sc.querySelector('.room');
+    if (sc.scrollWidth > sc.clientWidth + 1) sc.scrollLeft = el.offsetLeft + (x / 960) * el.clientWidth - sc.clientWidth / 2;
+  }, x);
+  const box = await p.locator('.room canvas').first().boundingBox();
+  const [lw, lh] = await p.evaluate(() => window.__game.engine.logicalSize);
+  const [px, py] = [box.x + (x / lw) * box.width, box.y + (y / lh) * box.height];
+  if (phone) return p.touchscreen.tap(px, py);
+  await p.mouse.move(px - 4, py - 4);
+  await p.mouse.move(px, py);
+  await p.mouse.click(px, py);
+};
+await closePanel(b);
+check('Bohdan, a guest, cannot rearrange the café', await dock(b, 0).isDisabled());
+const homeRoom = JSON.stringify(await live(a, 'app.room'));
+const wall0 = await probe(a, 'e.room.wall');
+const items0 = await probe(a, 'e.room.items.length');
+await closePanel(a);
+await press(dock(a, 0));
+check('Anya\'s editor is about her café', await until(async () => (await a.locator('.side .panel-head h2').innerText().catch(() => '')) === 'Моє котокафе'));
+check('…without the ready-made rooms', (await a.locator('.side .seg-opt', { hasText: 'Готові' }).count()) === 0);
+await press(a.locator('.side .card', { hasText: 'Колір стін' }).locator('.swatch[aria-pressed="false"]').first());
+check('…she repaints the walls', await until(async () => (await probe(a, 'e.room.wall')) !== wall0));
+const wall1 = await probe(a, 'e.room.wall');
+check('…Bohdan sees the new walls', await until(async () => (await probe(b, 'e.room.wall')) === wall1), `${wall0} -> ${wall1}`);
+await press(a.locator('.side .seg-opt', { hasText: 'Сидіння' }));
+await press(a.locator('.side .tile').filter({ hasText: /^Крісло$/ }));
+let put = false;
+for (const [x, y] of [[600, 342], [520, 381], [680, 381], [440, 420], [760, 420], [300, 342]]) {
+  await pressAt(a, x, y);
+  if (await until(async () => (await probe(a, 'e.room.items.length')) === items0 + 1, 600)) {
+    put = true;
+    break;
+  }
+}
+check('…and puts one more armchair in', put, `${items0} -> ${await probe(a, 'e.room.items.length')}`);
+check('…Bohdan sees the armchair too', await until(async () => (await probe(b, 'e.room.items.length')) === (await probe(a, 'e.room.items.length'))));
+check('…her café is kept on her device', (await live(a, 'app.cafe?.wall')) === wall1 && (await live(a, 'app.cafe?.place')) === 'cafe' && (await live(a, 'app.cafe?.items.length')) === (await probe(a, 'e.room.items.length')));
+check('…and her own room is untouched', JSON.stringify(await live(a, 'app.room')) === homeRoom);
+check('…Bohdan\'s device keeps nothing of it', (await live(b, 'app.cafe ?? null')) === null);
+await closePanel(a);
+
 // Anya goes home: the café was opened only for this, so it closes
 await cafeBtn(a).click();
 check('Anya is home again', await until(async () => (await live(a, 'live.place')) === null && (await live(a, 'live.net.status')) === 'off'));
@@ -261,6 +311,12 @@ await cafeBtn(a).click();
 check('she goes to the café and he comes along', await until(async () => (await live(b, 'live.guestRoom?.place')) === 'cafe' && (await probe(b, 'e.room.place')) === 'cafe'));
 check('…the same session: nobody had to reconnect', (await live(a, 'live.net.code')) === roomCode && (await live(b, 'live.net.status')) === 'open');
 check('…friends see her in the café', await until(async () => (await live(b, `live.friendsOnline['${inv.code}']?.place`)) === 'cafe'));
+check('…the café is as she left it', (await probe(a, 'e.room.wall')) === wall1 && (await until(async () => (await probe(b, 'e.room.wall')) === wall1 && (await probe(b, 'e.room.items.length')) === items0 + 1)));
+await press(dock(a, 0));
+await press(a.locator('.side').getByRole('button', { name: 'Повернути стандартне котокафе' }));
+check('she brings the standard café back', await until(async () => (await live(a, 'app.cafe ?? null')) === null && (await probe(a, 'e.room.wall')) === wall0 && (await probe(a, 'e.room.items.length')) === items0));
+check('…and Bohdan sees the standard one', await until(async () => (await probe(b, 'e.room.wall')) === wall0 && (await probe(b, 'e.room.items.length')) === items0));
+await closePanel(a);
 await cafeBtn(a).click();
 check('back home, he follows her into her room', await until(async () => (await live(b, 'live.guestRoom?.place ?? null')) === null && (await probe(b, 'e.room.place ?? null')) === null));
 check('…and her room stays open', (await live(a, 'live.net.status')) === 'open' && (await live(b, 'live.net.status')) === 'open');
@@ -272,6 +328,7 @@ await cafeBtn(b).click();
 check('Bohdan opens a café of his own', await until(async () => (await live(b, 'live.place')) === 'cafe' && (await live(b, 'live.net.role')) === 'host' && (await live(b, 'live.net.status')) === 'open', 8000));
 check('…having left her room', await until(async () => Object.keys(await live(a, 'live.peers')).length === 0));
 check('…and Anya sees him there', await until(async () => (await live(a, `live.friendsOnline['${inv.code}']?.place`)) === 'cafe'));
+check('…his café is the standard one and his to rearrange', (await probe(b, 'e.room.wall')) === wall0 && !(await dock(b, 0).isDisabled()));
 
 if (phone) {
   // on a narrow screen the café button keeps just its icon, and the top bar still fits

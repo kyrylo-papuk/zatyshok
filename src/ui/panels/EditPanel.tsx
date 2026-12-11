@@ -9,13 +9,18 @@ import { DEFAULT_VIEW, VIEWS, viewFile, viewParts } from '../../game/views';
 import { NO_WEATHER, WEATHER_NAME, WEATHERS, weatherOf } from '../../game/weather';
 import type { Fur, LightMode, Pet, PlacedItem } from '../../game/types';
 import { pick, useLang, useTr } from '../../i18n';
-import { pushLayout, saveRoom } from '../../net';
+import { cafeLayout, pushLayout, resetCafe, saveRoom } from '../../net';
 import { useApp, useLive } from '../../state/store';
 import { Btn, Card, cx, ItemPic, Panel, Seg } from '../kit';
 
 const L = {
   uk: {
     title: 'Моя кімната',
+    titleCafe: 'Моє котокафе',
+    cafeLead: 'Це твоє котокафе. Столи, стільці й усе інше тут переставляєш тільки ти — гості бачать зміни одразу, але самі нічого посунути не можуть.',
+    cafeReset: 'Повернути стандартне котокафе',
+    cafeResetAsk: 'Прибрати всі зміни й повернути котокафе таким, яким воно було спочатку?',
+    cafeResetDone: 'Котокафе знову стандартне.',
     look: 'Стіни й підлога',
     how: 'Тут міняються стіни, підлога й вікно, а в інших вкладках є меблі: обери річ і клацни в кімнаті, куди її поставити. Те, що вже стоїть, можна перетягувати. Натисни на річ — і її можна перефарбувати чи повернути.',
     selected: 'Вибрано',
@@ -59,6 +64,11 @@ const L = {
   },
   en: {
     title: 'My room',
+    titleCafe: 'My cat café',
+    cafeLead: 'This is your cat café. Only you move the tables, chairs and everything else here — guests see the changes at once but cannot move anything themselves.',
+    cafeReset: 'Restore the standard café',
+    cafeResetAsk: 'Remove all changes and bring the café back to how it was at first?',
+    cafeResetDone: 'The café is standard again.',
     look: 'Walls & floor',
     how: 'Change the walls, floor and window here; the other tabs hold furniture: pick a thing, then click in the room to put it down. Things already in the room can be dragged. Click a thing to repaint or turn it.',
     selected: 'Selected',
@@ -122,7 +132,7 @@ function CatPic({ fur }: { fur: Fur }) {
 function PetsCard() {
   const t = useTr(L);
   const lang = useLang();
-  const room = useApp((s) => s.room);
+  const room = useEditRoom();
   const pets = room.pets ?? [];
   const save = (next: Pet[]) => saveRoom({ ...room, pets: next });
   const change = (id: string, patch: Partial<Pet>) => save(pets.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -162,6 +172,14 @@ function Swatch({ on, label, look, small, onClick }: { on: boolean; label: strin
 }
 
 type Tab = Group | 'look' | 'ready';
+
+/** The room being arranged: the own room at home, the own café while there. */
+function useEditRoom() {
+  const inCafe = useLive((s) => s.place === 'cafe');
+  const own = useApp((s) => s.room);
+  const cafe = useApp((s) => s.cafe);
+  return inCafe ? (cafe ?? cafeLayout()) : own;
+}
 
 /** Ready-made rooms: a picture of each, and a way back to the room there was before. */
 function ReadyRooms() {
@@ -206,7 +224,7 @@ function ReadyRooms() {
 function WeatherCard() {
   const t = useTr(L);
   const lang = useLang();
-  const room = useApp((s) => s.room);
+  const room = useEditRoom();
   const mode = room.weather ?? 'auto';
   const view = room.view ?? DEFAULT_VIEW;
   const now = weatherOf(mode, view, Date.now(), player.state.ambient.rain > 0);
@@ -224,10 +242,11 @@ export function EditPanel() {
   const t = useTr(L);
   const lang = useLang();
   const [tab, setTab] = useState<Tab>('look');
-  const room = useApp((s) => s.room);
+  const room = useEditRoom();
   const lightMode = useApp((s) => s.lightMode);
   const selectedId = useLive((s) => s.selectedItem);
   const placing = useLive((s) => s.placing);
+  const inCafe = useLive((s) => s.place === 'cafe');
   const sel = room.items.find((i) => i.id === selectedId);
   const selDef = sel ? CATALOG[sel.kind] : undefined;
 
@@ -308,10 +327,29 @@ export function EditPanel() {
   } else top = <p className="muted">{t.how}</p>;
 
   return (
-    <Panel title={t.title} icon="sofa">
+    <Panel title={inCafe ? t.titleCafe : t.title} icon={inCafe ? 'coffee' : 'sofa'}>
+      {inCafe && !sel && !placing && (
+        <Card>
+          <p className="muted" style={{ marginTop: 0 }}>
+            {t.cafeLead}
+          </p>
+          <Btn
+            small
+            icon="reload"
+            onClick={() => {
+              if (!window.confirm(t.cafeResetAsk)) return;
+              resetCafe();
+              useLive.getState().showToast(t.cafeResetDone);
+            }}
+          >
+            {t.cafeReset}
+          </Btn>
+        </Card>
+      )}
       {top}
 
-      <Seg value={tab} onChange={setTab} options={[{ value: 'ready' as Tab, label: t.ready }, { value: 'look' as Tab, label: t.look }, ...GROUPS.map((g) => ({ value: g.id as Tab, label: pick(g.name, lang) }))]} />
+      {/* ready-made rooms are for the own room; the café is arranged by hand */}
+      <Seg value={tab} onChange={setTab} options={[...(inCafe ? [] : [{ value: 'ready' as Tab, label: t.ready }]), { value: 'look' as Tab, label: t.look }, ...GROUPS.map((g) => ({ value: g.id as Tab, label: pick(g.name, lang) }))]} />
 
       {tab === 'ready' ? (
         <ReadyRooms />

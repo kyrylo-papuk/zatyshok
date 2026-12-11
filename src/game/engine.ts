@@ -15,6 +15,20 @@ type ViewPics = Partial<Record<ViewPart | 'dark-sky' | 'dark-land', CanvasImageS
 const C = 2;
 const WALK_SPEED = 150; // units per second
 const ROW: Record<Dir, number> = { N: 0, W: 1, S: 2, E: 3 };
+/** How long the avatar keeps at each of its own activities once there, in seconds: least and most. */
+const STAY: Record<string, [number, number]> = {
+  wander: [3, 7],
+  stretch: [3, 5],
+  plant: [6, 8],
+  window: [7, 12],
+  dance: [8, 9],
+  cat: [9, 14],
+  floor: [12, 22],
+  rest: [15, 28],
+  play: [18, 32],
+  study: [25, 45],
+  bed: [60, 60],
+};
 /** One cat on this screen (every screen moves its own cats). */
 interface PetState {
   x: number;
@@ -97,8 +111,10 @@ type Box = { x: number; y: number; w: number; h: number };
 
 export interface EngineHooks {
   room(): RoomState;
-  /** May this client change the room (it is the owner's own browser)? */
+  /** May this client change the room (the own room, or the café this client opened)? */
   editable(): boolean;
+  /** Is this the own room at home? Only there the avatar lives a life of its own and the surprises come. */
+  home(): boolean;
   commit(room: RoomState): void;
   selfChanged(net: AvatarNet): void;
   selected(id: string | null): void;
@@ -245,22 +261,36 @@ export class RoomEngine {
   private spawnT = 0;
   private fxT = 0;
 
-  /** The avatar keeps itself busy when nobody touches anything for a while (a setting). */
+  /** The avatar lives a life of its own (a setting): it walks about the room and finds itself things to do. */
   autopilot = true;
-  /** Seconds with nothing pressed before the avatar finds itself something to do (tests shorten it). */
-  idleAfter = 45;
+  /** Seconds after a press anywhere on the page before it goes on by itself (tests change it). */
+  idleAfter = 5;
+  /** Seconds it waits where the student sent it before it goes on by itself (tests change it). */
+  holdAfter = 40;
+  /** Multiplies how long it keeps at each of its own activities (tests shorten it). */
+  stayFactor = 1;
   /** this.time of the last key or pointer press anywhere on the page. */
-  private lastTouch = 0;
-  /** No own activity before this time. */
-  private nextOwn = 0;
+  private lastTouch = -1e9;
+  /** this.time when the student last moved the avatar, sat it down or got it up. */
+  private lastCommand = -1e9;
+  /** No own activity before this time: the first one comes a few seconds after the room opens. */
+  private nextOwn = 2.5 + Math.random() * 1.5;
+  /** How long it keeps at the current own activity once there, in seconds. */
+  private stay = 0;
+  /** Own activities since the room opened or the student last moved the avatar. */
+  private ownCount = 0;
+  /** Late in the evening it potters about quietly this many times, then goes to bed. */
+  private bedAfter = 4 + Math.floor(Math.random() * 3);
   /** True while the engine itself (not the student) moves the avatar. */
   private auto = false;
   /** The avatar is where it is by its own choice, so it may get up again by itself. */
   private ownPose = false;
   /** Playing a game at the desk rather than studying there. */
   private activity: 'play' | null = null;
-  /** The last own activity, so the same one is not picked twice in a row. */
+  /** The last own activity. */
   private lastOwn = '';
+  /** The last few own activities, newest first: the next one is something else. */
+  private recent: string[] = [];
   private danceUntil = 0;
   private dancePhase = -1;
   /** Watering a plant: drops fall on it until then. */
@@ -321,7 +351,7 @@ export class RoomEngine {
     this.wx = { kind: wk, amount: wk === 'clear' ? 0 : 1 };
     this.snowPile = wk === 'snow' ? 0.55 : 0;
     // at home you start in the middle; a guest a little to one side, so as not to land on the owner
-    const side = hooks.editable() ? 0 : (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * 80);
+    const side = hooks.home() ? 0 : (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * 80);
     const start = this.freeSpot(ROOM_W / 2 + side, 392);
     this.self.net.x = this.self.rx = start.x;
     this.self.net.y = this.self.ry = start.y;
@@ -511,16 +541,19 @@ export class RoomEngine {
 
   goSleep(): boolean {
     this.mine();
+    const bed = this.freeBed();
+    if (bed) this.goUse(bed.item, bed.idx);
+    return !!bed;
+  }
+
+  /** A bed (and the place in it) nobody is lying in. */
+  private freeBed(): { item: PlacedItem; idx: number } | null {
     for (const item of this.room.items) {
       const def = CATALOG[item.kind];
       if (!def?.bed) continue;
-      for (let idx = 0; idx < this.slotCount(def); idx++)
-        if (!this.seatTaken(item.id, idx)) {
-          this.goUse(item, idx);
-          return true;
-        }
+      for (let idx = 0; idx < this.slotCount(def); idx++) if (!this.seatTaken(item.id, idx)) return { item, idx };
     }
-    return false;
+    return null;
   }
 
   /** Where an avatar sits or lies when using an item (also handy for tests). */
@@ -539,7 +572,7 @@ export class RoomEngine {
       room: this.room,
       pets: Object.fromEntries([...this.pets].map(([id, c]) => [id, { x: c.x, y: c.y, state: c.state, look: c.look > this.time, visit: !!c.visit }])),
       /** What the avatar does by itself. */
-      own: { on: this.ownPose, last: this.lastOwn, activity: this.activity, dance: this.danceUntil > this.time, water: !!this.water, idle: this.time - this.lastTouch },
+      own: { on: this.ownPose, last: this.lastOwn, activity: this.activity, dance: this.danceUntil > this.time, water: !!this.water, idle: this.time - this.lastTouch, next: this.nextOwn - this.time },
       note: this.note && Date.now() - this.note.at < 6500 ? this.note.t : null,
       plane: this.plane ? { text: this.plane.text, dir: this.plane.dir } : null,
       weather: { kind: this.wx.kind, amount: this.wx.amount, pile: this.snowPile },
@@ -552,8 +585,19 @@ export class RoomEngine {
   }
 
   standUp() {
+    this.mine();
     const n = this.self.net;
-    if (n.pose === 'stand' || n.pose === 'walk') return;
+    if (n.pose === 'stand' || n.pose === 'walk') {
+      // the student stops it on its way somewhere
+      if (!this.auto && this.target) {
+        this.target = null;
+        this.after = null;
+        n.pose = 'stand';
+        this.resolveStatus();
+        this.emitSelf(true);
+      }
+      return;
+    }
     const item = n.item ? this.room.items.find((i) => i.id === n.item) : undefined;
     const p = this.freeSpot(n.x, item ? item.y + 12 : n.y);
     n.x = this.self.rx = p.x;
@@ -579,10 +623,20 @@ export class RoomEngine {
   /** The student moved the avatar: what it does now is their choice, not its own. */
   private mine() {
     if (this.auto) return;
+    this.lastCommand = this.time;
+    this.nextOwn = 0;
+    this.ownCount = 0;
     this.ownPose = false;
     this.activity = null;
-    this.danceUntil = 0;
+    this.stopDance();
     this.water = null;
+  }
+
+  /** The dance is cut short: the arms come down. */
+  private stopDance() {
+    if (!this.danceUntil) return;
+    this.danceUntil = 0;
+    this.self.net.emote = undefined;
   }
 
   /** Runs `f` as the avatar's own doing. */
@@ -600,31 +654,54 @@ export class RoomEngine {
     this.note = { t: text, at: Date.now() };
   }
 
-  /** After a while with nothing pressed, the avatar finds itself something to do. */
+  /**
+   * The avatar's own life: a few seconds after the room opens it goes off to do something, keeps at it for a
+   * while (a short look out of the window, a longer stretch at the desk) and then finds the next thing.
+   * A press anywhere on the page pauses it for a few seconds; where the student sends it, it waits longer;
+   * where the student sits it down, it stays until they get it up.
+   */
   private autoTick() {
-    if (!this.autopilot || !this.hooks.editable() || this.editMode || this.drag || this.target) return;
-    if (this.time - this.lastTouch < this.idleAfter || this.time < this.nextOwn) return;
+    if (!this.autopilot || !this.hooks.home() || this.editMode || this.drag) return;
     const n = this.self.net;
+    if (this.target) {
+      // on its way somewhere by itself: the stay there counts from arrival
+      if (this.ownPose) this.nextOwn = Math.max(this.nextOwn, this.time + this.stay);
+      return;
+    }
+    if (this.time < this.nextOwn) return;
+    // the student is busy on the page, or has just moved the avatar: wait a little
+    if (this.time - this.lastTouch < this.idleAfter || this.time - this.lastCommand < this.holdAfter) return;
     // a focus timer is running, or the student put the avatar somewhere: leave it be
     if ((n.until && n.until > Date.now()) || (n.pose !== 'stand' && !this.ownPose)) return;
-    this.nextOwn = this.time + 30 + Math.random() * 40;
     if (n.pose === 'sleep') {
+      this.nextOwn = this.time + 60 * this.stayFactor;
       // it went to bed by itself: in the morning it gets up by itself
       const h = new Date().getHours();
       if (h >= 7 && h < 22) {
         this.asOwn(() => this.standUp());
         this.think(pickOne(LINES[getLang()].morning));
+        this.nextOwn = this.time + 4;
       }
       return;
     }
+    // nothing it could do right now (no free seat…): look again in a moment
+    this.nextOwn = this.time + 2;
     this.act();
   }
 
-  /** A lesson starts in a few minutes: an idle avatar sits down at the desk. */
-  lessonSoon() {
+  /** A lesson starts in a few minutes (or now): an idle avatar sits down at the desk and stays there `seconds`. */
+  lessonSoon(seconds = 300) {
     const n = this.self.net;
-    if (!this.autopilot || !this.hooks.editable() || this.editMode || (n.until && n.until > Date.now())) return;
-    if (n.pose === 'stand' || this.ownPose) this.act('study', false);
+    if (!this.autopilot || !this.hooks.home() || this.editMode || (n.until && n.until > Date.now())) return;
+    if ((n.pose === 'stand' || this.ownPose) && this.act('study', false)) {
+      this.stay = seconds;
+      this.nextOwn = this.time + seconds;
+    }
+  }
+
+  /** The avatar is where it is, or on its way there, by its own choice (a wide room then follows it only while it is in sight). */
+  get onItsOwn(): boolean {
+    return this.ownPose;
   }
 
   /**
@@ -644,7 +721,18 @@ export class RoomEngine {
     let pick = kind;
     if (!pick) {
       const weights: [string, number][] = late
-        ? [['bed', 6], ['window', 1]]
+        ? this.ownCount >= this.bedAfter && this.freeBed()
+          ? [['bed', 6], ['window', 1]]
+          : [
+              // late in the evening: a few quiet things first, then to bed
+              ['window', 2],
+              ['cat', cats.length ? 2 : 0],
+              ['rest', 2],
+              ['floor', 1.5],
+              ['wander', 1.5],
+              ['plant', plants.length ? 1 : 0],
+              ['stretch', 1],
+            ]
         : [
             ['study', 3],
             ['play', 2],
@@ -654,15 +742,20 @@ export class RoomEngine {
             ['plant', plants.length ? 1.5 : 0],
             ['stretch', 1],
             ['dance', this.hooks.music?.() ? 2.5 : 0],
-            ['wander', 1],
+            ['wander', 2],
             ['floor', 1],
           ];
-      const list = weights.filter(([k, w]) => w > 0 && k !== this.lastOwn);
+      // not what it did the last few times, and the first thing after the room opens is a walk somewhere
+      const desk = (k: string) => k === 'study' || k === 'play';
+      const can = weights.filter(([k, w]) => w > 0 && !(this.ownCount === 0 && k === 'stretch') && !(desk(k) && desk(this.lastOwn)));
+      const fresh = can.filter(([k]) => !this.recent.includes(k));
+      const list = fresh.length ? fresh : can.filter(([k]) => k !== this.lastOwn);
       let r = Math.random() * list.reduce((sum, [, w]) => sum + w, 0);
       pick = list.find(([, w]) => (r -= w) < 0)?.[0] ?? 'wander';
     }
+    // it changes what it does every half a minute or so: a thought about it now and then, not every time
     const say = (lines: readonly string[]) => {
-      if (talk && (kind || Math.random() < 0.55)) this.think(pickOne(lines));
+      if (talk && (kind || Math.random() < 0.35)) this.think(pickOne(lines));
     };
     /** Walk somewhere, then do `then` on arrival. */
     const go = (x: number, y: number, then: () => void) => {
@@ -675,7 +768,7 @@ export class RoomEngine {
       this.resolveStatus();
       this.emitSelf(true);
     };
-    this.danceUntil = 0;
+    this.stopDance();
     this.water = null;
     switch (pick) {
       case 'bed':
@@ -720,11 +813,11 @@ export class RoomEngine {
         if (!cats.length) return '';
         const id = pickOne(cats);
         const c = this.pets.get(id)!;
-        // the cat waits for you
+        // the cat waits for you (the walk over and the stroking)
         c.state = c.state === 'walk' ? 'sit' : c.state;
         c.tx = c.x;
         c.ty = c.y;
-        c.until = this.time + 16;
+        c.until = this.time + 22;
         const side = n.x < c.x ? -1 : 1;
         go(c.x + side * 40, c.y + 2, () => {
           const cat = this.pets.get(id);
@@ -773,6 +866,11 @@ export class RoomEngine {
     }
     this.ownPose = true;
     this.lastOwn = pick;
+    this.recent = [pick, ...this.recent].slice(0, 3);
+    this.ownCount++;
+    const [least, most] = STAY[pick] ?? [5, 10];
+    this.stay = (least + Math.random() * (most - least)) * this.stayFactor;
+    this.nextOwn = this.time + this.stay;
     return pick;
   }
 
@@ -816,7 +914,7 @@ export class RoomEngine {
 
   /** May a surprise be shown now (own room, not editing, nothing held)? */
   canMoment(): boolean {
-    return this.hooks.editable() && !this.editMode && !this.drag && !this.placing;
+    return this.hooks.home() && !this.editMode && !this.drag && !this.placing;
   }
 
   get hasPets(): boolean {

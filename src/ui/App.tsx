@@ -6,7 +6,7 @@ import { useLang, useTr } from '../i18n';
 import { goCafe, leaveCafe, leaveRoom, parseCode, visit } from '../net';
 import { startSocial } from '../net/social';
 import { dayKey, lessonNow, safeUrl, useApp, useLive, type PanelId } from '../state/store';
-import { Chat } from './Chat';
+import { Chat, VoiceButton } from './Chat';
 import type { IconName } from './icons';
 import { Btn, cx, Icon, Toast } from './kit';
 import { Onboarding } from './Onboarding';
@@ -37,6 +37,7 @@ const L = {
     cafeHost: (n: number) => (n ? `Ти в котокафе · друзів тут: ${n}` : 'Ти в котокафе · друзі бачать, що ти тут, і можуть прийти'),
     cafeGuest: (n: string) => `Ти в котокафе · тут ${n}`,
     cafe: 'Котокафе',
+    dockCafe: 'Кафе',
     cafeTitle: 'Піти в котокафе — місце, де можна зустрітися з друзями',
     goHome: 'Додому',
     connecting: 'Заходимо в кімнату…',
@@ -60,6 +61,7 @@ const L = {
     cafeHost: (n: number) => (n ? `You are at the cat café · friends here: ${n}` : 'You are at the cat café · your friends see you are here and can come'),
     cafeGuest: (n: string) => `You are at the cat café · ${n} is here`,
     cafe: 'Cat café',
+    dockCafe: 'Café',
     cafeTitle: 'Go to the cat café — a place to meet your friends',
     goHome: 'Go home',
     connecting: 'Entering the room…',
@@ -164,11 +166,11 @@ function Dock({ visiting }: { visiting: boolean }) {
           key={d.id}
           type="button"
           className={cx('dock-btn', panel === d.id && 'on', d.id === 'help' && 'is-help')}
-          disabled={d.id === 'edit' && (visiting || away)}
+          disabled={d.id === 'edit' && visiting}
           onClick={() => useLive.getState().togglePanel(d.id)}
         >
           <Icon name={d.icon} />
-          <span>{d.id === 'focus' && timer ? <FocusLabel fallback={t.dock.focus} /> : t.dock[d.id]}</span>
+          <span>{d.id === 'focus' && timer ? <FocusLabel fallback={t.dock.focus} /> : d.id === 'edit' && away ? t.dockCafe : t.dock[d.id]}</span>
           {d.id === 'friends' && guests > 0 && <span className="dock-badge">{guests + 1}</span>}
         </button>
       ))}
@@ -298,12 +300,19 @@ export function App() {
             <div className="banner">
               <Icon name={inCafe ? 'coffee' : 'door'} />
               <span>{place ? t.cafeHost(guests) : inCafe ? (hostNick ? t.cafeGuest(hostNick) : t.cafe) : hostNick ? t.visiting(hostNick) : t.visitingSomeone}</span>
+              <VoiceButton />
               <Btn small kind="primary" icon="home" onClick={place ? leaveCafe : leaveRoom}>
                 {t.goHome}
               </Btn>
             </div>
           )}
-          {!waiting && panel === 'edit' && !visiting && !place && <div className="hint">{t.hintEdit}</div>}
+          {/* at home with the room open there is no banner: the voice button stands on its own */}
+          {!waiting && !visiting && !place && (
+            <div className="voice-float">
+              <VoiceButton />
+            </div>
+          )}
+          {!waiting && panel === 'edit' && !visiting && <div className="hint">{t.hintEdit}</div>}
           {!waiting && !panel && firstSeconds && <div className="hint">{t.hintLive}</div>}
           {!waiting && <Chat />}
           <Toast />

@@ -7,9 +7,10 @@ import { DEFAULT_VIEW, VIEWS } from '../game/views';
 import { WEATHERS } from '../game/weather';
 import type { AvatarNet, Fur, Pet, PlacedItem, RoomState, Weather } from '../game/types';
 import { getLang } from '../i18n';
-import { useApp, useLive, type ChatMsg } from '../state/store';
+import { forgetFiles, useApp, useLive, type ChatMsg } from '../state/store';
+import { voiceLink } from './links';
 import { socialStatus } from './social';
-import { cleanText, RateLimit } from './safety';
+import { chatText, cleanFileMeta, cleanText, forBubble, isPicture, MAX_FILE, RateLimit, type FileMeta } from './safety';
 import { createLocalSession, type CloseReason, type Session, type SessionEvents } from './session';
 import { createTrysteroSession } from './trystero';
 
@@ -25,8 +26,12 @@ const TXT = {
     left: (n: string) => `${n} виходить`,
     cafeClosed: 'Котокафе зачинилося — ти знову вдома.',
     welcomeCafe: (n: string) => `Ласкаво просимо в котокафе! Тут ${n} ☕ Котиків можна погладити.`,
-    hidden: 'Посилання, нікнейми з @ та номери телефонів у чаті ховаються — так безпечніше.',
+    hidden: 'У тебе ввімкнено безпечний чат: посилання, нікнейми з @ та номери телефонів ховаються.',
     slow: 'Трохи повільніше 🙂',
+    fileBig: 'Файл завеликий: у чат проходять файли до 10 МБ.',
+    fileSlow: 'Забагато файлів поспіль. Зачекай трохи 🙂',
+    fileAlone: 'У кімнаті поки нікого немає — файл нема кому отримати.',
+    fileFailed: (n: string) => `Не вдалося надіслати «${n}».`,
     kicked: 'Господар кімнати завершив твій візит.',
     full: 'У кімнаті вже немає місця (до 6 людей).',
     hostLeft: 'Господар вийшов, тож кімната зачинилась.',
@@ -42,8 +47,12 @@ const TXT = {
     left: (n: string) => `${n} leaves`,
     cafeClosed: 'The cat café closed — you are back home.',
     welcomeCafe: (n: string) => `Welcome to the cat café! ${n} is here ☕ You can stroke the cats.`,
-    hidden: 'Links, @nicknames and phone numbers are hidden in chat — it is safer that way.',
+    hidden: 'Your safe chat is on: links, @nicknames and phone numbers are hidden.',
     slow: 'A little slower 🙂',
+    fileBig: 'The file is too big: the chat takes files up to 10 MB.',
+    fileSlow: 'Too many files in a row. Wait a little 🙂',
+    fileAlone: 'Nobody else is in the room yet — there is no one to get the file.',
+    fileFailed: (n: string) => `Could not send “${n}”.`,
     kicked: 'The room owner ended your visit.',
     full: 'The room is full (up to 6 people).',
     hostLeft: 'The owner left, so the room is closed.',
@@ -55,7 +64,8 @@ const TXT = {
   },
 };
 const t = () => TXT[getLang()];
-const sys = (text: string): ChatMsg => ({ id: Math.random().toString(36).slice(2), from: '', nick: '', text, at: Date.now(), system: true });
+const uid = () => Math.random().toString(36).slice(2);
+const sys = (text: string): ChatMsg => ({ id: uid(), from: '', nick: '', text, at: Date.now(), system: true });
 
 const lim = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 const oneOf = (v: unknown, ids: readonly string[], d: string) => (typeof v === 'string' && ids.includes(v) ? v : d);
@@ -92,6 +102,8 @@ export function sanitizeRoom(raw: unknown): RoomState | null {
     view: oneOf(r.view, VIEWS.map((v) => v.id), DEFAULT_VIEW),
     weather: oneOf(r.weather, WEATHER_IDS, 'auto') as Weather,
     ...(r.place === 'cafe' ? { place: 'cafe' as const } : {}),
+    // only a link to a known voice service gets through
+    ...(voiceLink(r.voice) ? { voice: voiceLink(r.voice)!.url } : {}),
     pets: cleanPets(r.pets),
     items,
   };
@@ -109,6 +121,13 @@ function cleanPets(raw: unknown): Pet[] {
 
 const recvLimits = new Map<string, RateLimit>();
 const sendLimit = new RateLimit(4, 5000);
+const fileRecvLimits = new Map<string, RateLimit>();
+const fileSendLimit = new RateLimit(4, 30_000);
+/** Files on their way in: who + name + size → the chat message that shows the progress. */
+const incoming = new Map<string, string>();
+const fileKey = (from: string, m: FileMeta) => `${from}|${m.name}|${m.size}`;
+/** Is the safe chat on (links, phone numbers and swear words hidden on this device)? */
+const safe = () => useApp.getState().chatSafe;
 
 /** In the café now (as the one who opened it, or as a guest there)? */
 const inCafe = () => {
@@ -119,16 +138,38 @@ const inCafe = () => {
 let cafe: RoomState | null = null;
 /** The session was opened only to go to the café, so going home closes it again. */
 let cafeOwn = false;
-/** The café as it is shown and sent while one is there (made afresh for each visit). */
+/**
+ * The café as it is shown and sent while one is there: the own café as its owner last arranged it, or the
+ * standard one (made afresh for each visit). Only the one who opened it can rearrange it.
+ */
 export function cafeLayout(): RoomState {
-  return (cafe ??= cafeRoom(getLang()));
+  return useApp.getState().cafe ?? (cafe ??= cafeRoom(getLang()));
 }
 
 /** What the owner shows the guests: the own room, or the café while there. */
 const hostLayout = () => (useLive.getState().place === 'cafe' ? cafeLayout() : useApp.getState().room);
 
+/** The room as it is sent: with the owner's voice-call link, when there is one. */
+function withVoice(room: RoomState): RoomState {
+  const { voice: _, ...rest } = room;
+  const v = voiceLink(useApp.getState().voiceLink);
+  return v ? { ...rest, voice: v.url } : rest;
+}
+
+/** Set (or with '' remove) the voice-call link of the own room. False when it is not a link of a known service. */
+export function setVoice(raw: string): boolean {
+  const v = raw.trim() ? voiceLink(raw) : null;
+  if (raw.trim() && !v) return false;
+  useApp.getState().setVoiceLink(v ? v.url : '');
+  if (net.session?.role === 'host') net.session.setLayout(withVoice(hostLayout()));
+  return true;
+}
+
 function start(role: 'host' | 'guest', code: string) {
   recvLimits.clear();
+  fileRecvLimits.clear();
+  incoming.clear();
+  forgetFiles(useLive.getState().chat);
   useLive.setState({ net: { status: 'connecting', role, code: role === 'guest' ? code : '' }, peers: {}, hostId: null, guestRoom: null, chat: [], unread: 0 });
   let session: Session | null = null;
   let greeted = false;
@@ -154,6 +195,8 @@ function start(role: 'host' | 'guest', code: string) {
       const came = inCafe() ? t().joinedCafe : t().joined;
       for (const id of Object.keys(peers)) if (!before[id]) live.pushChat(sys(came(peers[id].nick)));
       for (const id of Object.keys(before)) if (!peers[id]) live.pushChat(sys(t().left(before[id].nick)));
+      // with the safe chat on, the bubbles over other people's heads are cleaned as well
+      if (safe()) for (const p of Object.values(peers)) if (p.say) p.say = { ...p.say, t: cleanText(p.say.t).text };
       useLive.setState({ peers, hostId });
       greet();
     },
@@ -174,10 +217,46 @@ function start(role: 'host' | 'guest', code: string) {
       let rl = recvLimits.get(from);
       if (!rl) recvLimits.set(from, (rl = new RateLimit(6, 5000)));
       if (!rl.ok()) return;
-      const c = cleanText(raw);
+      const c = chatText(raw, safe());
       if (!c.text) return;
       const nick = useLive.getState().peers[from]?.nick ?? '…';
-      useLive.getState().pushChat({ id: Math.random().toString(36).slice(2), from, nick, text: c.text, at: Date.now() });
+      useLive.getState().pushChat({ id: uid(), from, nick, text: c.text, at: Date.now() });
+    },
+    fileProgress(from, raw, progress) {
+      if (!mine()) return;
+      const meta = cleanFileMeta(raw);
+      const live = useLive.getState();
+      if (!meta || !live.peers[from]) return;
+      const key = fileKey(from, meta);
+      let id = incoming.get(key);
+      if (!id) {
+        if (!fileAllowed(from)) return;
+        incoming.set(key, (id = uid()));
+        live.pushChat({ id, from, nick: live.peers[from].nick, text: '', at: Date.now(), file: { ...meta, picture: isPicture(meta.type), progress: 0 } });
+      }
+      live.patchFile(id, { progress: Math.max(0, Math.min(0.99, progress)) });
+    },
+    file(from, data, raw) {
+      if (!mine()) return;
+      const meta = cleanFileMeta(raw);
+      const live = useLive.getState();
+      if (!meta || !live.peers[from]) return;
+      const key = fileKey(from, meta);
+      const id = incoming.get(key);
+      incoming.delete(key);
+      const shown = !!id && live.chat.some((m) => m.id === id);
+      const bytes = data instanceof ArrayBuffer || data instanceof Blob || ArrayBuffer.isView(data) ? (data as BlobPart) : null;
+      // what the sender calls a picture is shown as one; everything else can only be saved
+      const picture = isPicture(meta.type);
+      const blob = bytes ? new Blob([bytes], { type: picture ? meta.type : 'application/octet-stream' }) : null;
+      if (!blob || !blob.size || blob.size > MAX_FILE) {
+        if (shown) live.patchFile(id, { progress: undefined, failed: true });
+        return;
+      }
+      const file = { ...meta, size: blob.size, picture, url: URL.createObjectURL(blob), progress: undefined };
+      if (shown) live.patchFile(id, file);
+      else if (fileAllowed(from)) live.pushChat({ id: uid(), from, nick: live.peers[from].nick, text: '', at: Date.now(), file });
+      else URL.revokeObjectURL(file.url);
     },
     peerFailed() {
       if (mine()) useLive.getState().showToast(t().peerFailed);
@@ -190,13 +269,23 @@ function start(role: 'host' | 'guest', code: string) {
   };
   session = (LOCAL ? createLocalSession : createTrysteroSession)(role, code, ev);
   net.session = session;
-  if (role === 'host') session.setLayout(hostLayout());
+  if (role === 'host') session.setLayout(withVoice(hostLayout()));
   if (net.self) session.setSelf(net.self);
+}
+
+/** One person may send a few files in a row, then has to wait. */
+function fileAllowed(from: string): boolean {
+  let rl = fileRecvLimits.get(from);
+  if (!rl) fileRecvLimits.set(from, (rl = new RateLimit(4, 30_000)));
+  return rl.ok();
 }
 
 function finish(reason: CloseReason | null) {
   const wasGuest = useLive.getState().net.role === 'guest';
   const wasCafe = inCafe();
+  // the files of the chat lived in this tab's memory: they go with the room
+  forgetFiles(useLive.getState().chat);
+  incoming.clear();
   // a closed room is no longer offered to any club; whoever was in the café goes home
   useLive.setState({ net: { status: 'off', role: null, code: '' }, peers: {}, hostId: null, guestRoom: null, chat: [], unread: 0, chatOpen: false, clubShared: [], place: null });
   cafe = null;
@@ -216,7 +305,7 @@ export function goCafe() {
   if (live.place === 'cafe') return;
   if (live.net.role === 'guest') leaveRoom();
   cafe = null;
-  // the café is not rearranged: the furniture panel closes
+  // what was picked up in the own room stays there: the furniture panel closes on the way
   useLive.setState({ place: 'cafe', ...(live.panel === 'edit' ? { panel: null, selectedItem: null, placing: null } : {}) });
   if (net.session) pushLayout(cafeLayout(), true);
   else {
@@ -294,17 +383,54 @@ export function inviteLink(code: string): string {
 }
 
 export function sendChat(raw: string): 'ok' | 'empty' | 'slow' {
-  const c = cleanText(raw);
+  const c = chatText(raw, safe());
   if (!c.text) return 'empty';
   if (!sendLimit.ok()) {
     useLive.getState().showToast(t().slow);
     return 'slow';
   }
   net.session?.sendChat(c.text);
-  game.engine?.say(c.text);
+  game.engine?.say(forBubble(c.text));
   const live = useLive.getState();
-  live.pushChat({ id: Math.random().toString(36).slice(2), from: 'me', nick: useApp.getState().profile.nick, text: c.text, at: Date.now(), self: true });
+  live.pushChat({ id: uid(), from: 'me', nick: useApp.getState().profile.nick, text: c.text, at: Date.now(), self: true });
   if (c.hidPrivate) live.pushChat(sys(t().hidden));
+  return 'ok';
+}
+
+/**
+ * Send a file to everybody in the room. It goes straight from this browser to theirs and is kept nowhere:
+ * when the room is left, it is gone from the chat.
+ */
+export function sendFile(file: File): 'ok' | 'big' | 'empty' | 'slow' | 'alone' | 'off' {
+  const session = net.session;
+  const live = useLive.getState();
+  if (!session || live.net.status !== 'open') return 'off';
+  if (file.size > MAX_FILE) {
+    live.showToast(t().fileBig);
+    return 'big';
+  }
+  const meta = cleanFileMeta({ name: file.name, type: file.type, size: file.size });
+  if (!meta) return 'empty';
+  if (!Object.keys(live.peers).length) {
+    live.showToast(t().fileAlone);
+    return 'alone';
+  }
+  if (!fileSendLimit.ok()) {
+    live.showToast(t().fileSlow);
+    return 'slow';
+  }
+  const id = uid();
+  const patch = (p: Parameters<typeof live.patchFile>[1]) => useLive.getState().patchFile(id, p);
+  live.pushChat({ id, from: 'me', nick: useApp.getState().profile.nick, text: '', at: Date.now(), self: true, file: { ...meta, picture: isPicture(meta.type), url: URL.createObjectURL(file), progress: 0 } });
+  game.engine?.say(forBubble('📎 ' + meta.name));
+  file
+    .arrayBuffer()
+    .then((data) => session.sendFile(data, meta, (p) => patch({ progress: Math.max(0, Math.min(0.99, p)) })))
+    .then(() => patch({ progress: undefined }))
+    .catch(() => {
+      patch({ progress: undefined, failed: true });
+      useLive.getState().showToast(t().fileFailed(meta.name));
+    });
   return 'ok';
 }
 
@@ -324,14 +450,27 @@ export function refreshSelf() {
 export function pushLayout(room: RoomState, force = false) {
   if (net.session?.role !== 'host') return;
   if (useLive.getState().place && !force) return;
-  net.session.setLayout(room);
+  net.session.setLayout(withVoice(room));
 }
 
-/** Save a change to the own room and show it to the guests. */
+/** Save a change to the room being arranged — the own room, or the own café while there — and show it to the guests. */
 export function saveRoom(room: RoomState) {
+  if (useLive.getState().place === 'cafe') {
+    const { voice: _, ...own } = { ...room, place: 'cafe' as const };
+    useApp.getState().setCafe(own);
+    pushLayout(own, true);
+    return;
+  }
   useApp.getState().setRoom(room);
   pushLayout(room);
 }
 
+/** The own café goes back to how it comes: the standard tables, sofa and cats. */
+export function resetCafe() {
+  useApp.getState().setCafe(null);
+  cafe = null;
+  if (useLive.getState().place === 'cafe') pushLayout(cafeLayout(), true);
+}
+
 // handles for automated browser tests (tools/*.mjs): the café and the ready-made rooms
-(window as unknown as { __places: object }).__places = { goCafe, leaveCafe, cafeLayout, presetRoom, presets: PRESETS.map((p) => p.id), kinds: Object.keys(CATALOG) };
+(window as unknown as { __places: object }).__places = { goCafe, leaveCafe, cafeLayout, resetCafe, setVoice, sendFile, presetRoom, presets: PRESETS.map((p) => p.id), kinds: Object.keys(CATALOG) };

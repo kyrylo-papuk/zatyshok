@@ -58,8 +58,9 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
       overlay.current,
       {
         room: () => (last = current() ?? last),
-        // nobody rearranges somebody else's room, or the café
-        editable: () => !visiting && !place,
+        // the own room and the café this student opened can be rearranged; somebody else's room or café cannot
+        editable: () => !visiting,
+        home: () => !visiting && !place,
         commit: saveRoom,
         selfChanged: pushSelf,
         selected: (id) => useLive.setState({ selectedItem: id }),
@@ -75,7 +76,7 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
     const offLife = useApp.subscribe((s) => (engine.autopilot = s.autoLife));
     engine.rain = player.state.ambient.rain > 0;
     engine.setRemotes(useLive.getState().peers);
-    engine.setEditMode(!visiting && !place && useLive.getState().panel === 'edit');
+    engine.setEditMode(!visiting && useLive.getState().panel === 'edit');
     resumeTimer();
     fit();
     const ro = new ResizeObserver(fit);
@@ -116,9 +117,13 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
       const a = e.selfAcross;
       if (last >= 0 && Math.abs(a - last) < 1e-4) return;
       const first = last < 0;
-      last = a;
-      const x = el.offsetLeft + a * el.clientWidth;
       const w = sc.clientWidth;
+      // it walks off by itself while the student looks at another part of the room: leave the view there
+      const was = el.offsetLeft + last * el.clientWidth;
+      const seen = was >= sc.scrollLeft && was <= sc.scrollLeft + w;
+      last = a;
+      if (!first && !seen && e.onItsOwn) return;
+      const x = el.offsetLeft + a * el.clientWidth;
       const lo = first ? 0.5 : 0.3;
       const hi = first ? 0.5 : 0.7;
       if (x < sc.scrollLeft + w * lo) sc.scrollLeft = x - w * lo;
@@ -129,7 +134,7 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
   }, []);
 
   useEffect(() => game.engine?.setRemotes(peers), [peers]);
-  useEffect(() => game.engine?.setEditMode(!visiting && !place && panel === 'edit'), [panel, visiting, place]);
+  useEffect(() => game.engine?.setEditMode(!visiting && panel === 'edit'), [panel, visiting, place]);
   useEffect(() => {
     if (game.engine) game.engine.lightMode = lightMode;
   }, [lightMode]);

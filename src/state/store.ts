@@ -158,7 +158,21 @@ interface AppState {
   autoLife: boolean;
   /** Little warm surprises: a plane with a banner, a cat that comes to be stroked, kind words. */
   kindness: boolean;
+  /** The own cat café as its owner last arranged it; null is the standard one. */
+  cafe: RoomState | null;
+  /** Chat as it was at first: links, phone numbers and swear words are hidden on this device (off by default). */
+  chatSafe: boolean;
+  /** A voice call the people in the own room are invited to (Discord, Google Meet, Zoom…); '' is none. */
+  voiceLink: string;
+  /** A Discord webhook of the student's own server, to post the invitation there; kept on this device only. */
+  discordHook: string;
 
+  setCafe(room: RoomState | null): void;
+  setChatSafe(on: boolean): void;
+  setVoiceLink(link: string): void;
+  setDiscordHook(url: string): void;
+  /** Add several lessons at once (from a calendar file); those already in the schedule are left out. Returns how many were added. */
+  addLessons(list: Omit<Lesson, 'id'>[]): number;
   setLang(lang: Lang): void;
   setProfile(p: Partial<Profile>): void;
   setRoom(room: RoomState): void;
@@ -223,6 +237,10 @@ const initial = () => ({
   friends: [] as Friend[],
   autoLife: true,
   kindness: true,
+  cafe: null as RoomState | null,
+  chatSafe: false,
+  voiceLink: '',
+  discordHook: '',
 });
 
 function addFocus(stats: Record<string, DayStat>, minutes: number, session: boolean): Record<string, DayStat> {
@@ -254,6 +272,19 @@ export const useApp = create<AppState>()(
       setLightMode: (lightMode) => set({ lightMode }),
       setAutoLife: (autoLife) => set({ autoLife }),
       setKindness: (kindness) => set({ kindness }),
+      setCafe: (cafe) => set({ cafe }),
+      setChatSafe: (chatSafe) => set({ chatSafe }),
+      setVoiceLink: (voiceLink) => set({ voiceLink }),
+      setDiscordHook: (discordHook) => set({ discordHook }),
+      addLessons: (list) => {
+        const have = new Set(get().lessons.map((l) => `${l.day}|${l.start}|${l.title.toLowerCase()}`));
+        const fresh = list.filter((l) => {
+          const k = `${l.day}|${l.start}|${l.title.toLowerCase()}`;
+          return !have.has(k) && !!have.add(k);
+        });
+        set({ lessons: [...get().lessons, ...fresh.map((l) => ({ ...l, id: uid() }))] });
+        return fresh.length;
+      },
       setDurations: (focusMin, breakMin) => set({ focusMin, breakMin }),
       startTimer: (kind, minutes) => set({ timer: { kind, minutes, until: Date.now() + minutes * 60_000 } }),
       stopTimer: () => {
@@ -328,6 +359,21 @@ export interface ChatMsg {
   /** A note from the app itself (someone joined, a message was hidden…). */
   system?: boolean;
   self?: boolean;
+  /** A file sent through the chat. It lives in this tab's memory only: `url` points at it until the room is left. */
+  file?: ChatFile;
+}
+
+export interface ChatFile {
+  name: string;
+  type: string;
+  size: number;
+  /** A picture is shown right in the chat. */
+  picture: boolean;
+  /** Missing while the file is still arriving. */
+  url?: string;
+  /** 0…1 while it is being sent or received; missing when done. */
+  progress?: number;
+  failed?: boolean;
 }
 
 export type NetStatus = 'off' | 'connecting' | 'open' | 'closed' | 'kicked' | 'full' | 'error';
@@ -360,7 +406,14 @@ interface LiveState {
   togglePanel(p: PanelId): void;
   showToast(text: string): void;
   pushChat(m: ChatMsg): void;
+  /** Change the file of a chat message (its progress, its address once it has arrived). */
+  patchFile(id: string, patch: Partial<ChatFile>): void;
   setChatOpen(open: boolean): void;
+}
+
+/** Files of messages that are gone no longer take up memory. */
+export function forgetFiles(list: ChatMsg[]) {
+  for (const m of list) if (m.file?.url) URL.revokeObjectURL(m.file.url);
 }
 
 let toastSeq = 0;
@@ -391,6 +444,11 @@ export const useLive = create<LiveState>()((set, get) => ({
       if (get().toast?.id === id) set({ toast: null });
     }, 4200);
   },
-  pushChat: (m) => set({ chat: [...get().chat, m].slice(-80), unread: get().chatOpen || m.self ? get().unread : get().unread + 1 }),
+  pushChat: (m) => {
+    const all = [...get().chat, m];
+    forgetFiles(all.slice(0, -80));
+    set({ chat: all.slice(-80), unread: get().chatOpen || m.self ? get().unread : get().unread + 1 });
+  },
+  patchFile: (id, patch) => set({ chat: get().chat.map((m) => (m.id === id && m.file ? { ...m, file: { ...m.file, ...patch } } : m)) }),
   setChatOpen: (chatOpen) => set({ chatOpen, unread: chatOpen ? 0 : get().unread }),
 }));

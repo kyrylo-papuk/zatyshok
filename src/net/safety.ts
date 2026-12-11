@@ -2,11 +2,19 @@ import type { AvatarNet, Dir, Pose, Status } from '../game/types';
 import { cleanInterests } from '../social/interests';
 
 /**
- * Chat safety for young users. Nothing here is perfect — it is a first line of defence:
- * links, phone numbers and @handles are hidden, common swear words are masked, messages are short.
+ * What comes from other browsers is never trusted: text is tidied, avatars and files are rebuilt from checked
+ * fields only.
+ *
+ * Chat between friends is free: any text, links, files. A student (or a parent) can switch the "safe chat" on
+ * in the settings; then links, phone numbers and @handles are hidden and common swear words are masked on that
+ * device, both in what it sends and in what it shows. Names (of people and cats) are always cleaned that way.
  */
-export const MAX_CHAT = 200;
+export const MAX_CHAT = 2000;
+/** The speech bubble over an avatar shows the start of a long message. */
+export const MAX_SAY = 140;
 export const MAX_NICK = 16;
+/** The biggest file that goes through the chat: it travels straight between the browsers, to each person in the room. */
+export const MAX_FILE = 10 * 1024 * 1024;
 
 const LINK = /(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:com|net|org|ua|ru|me|gg|io|ly|app|link|xyz|info|biz|tv|cc|co|su)\b(?:\/\S*)?|\bt\.me\/\S+|(?<![\p{L}\p{N}])@[\w.]{3,}/giu;
 const PHONE = /(?:\+?\d[\s\-().]*){9,}/g;
@@ -69,10 +77,21 @@ export interface Cleaned {
   hidBad: boolean;
 }
 
-export function cleanText(raw: unknown, max = MAX_CHAT): Cleaned {
-  let text = typeof raw === 'string' ? raw : '';
-  // strip control characters and collapse whitespace
-  text = text.replace(INVISIBLE, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+/** Text without control characters, with single spaces, no longer than `max`. */
+export function tidy(raw: unknown, max = MAX_CHAT): string {
+  return (typeof raw === 'string' ? raw : '').replace(INVISIBLE, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+/** A chat message as it is sent and shown: tidied only, or with the safe chat on also cleaned. */
+export function chatText(raw: unknown, safe: boolean, max = MAX_CHAT): Cleaned {
+  return safe ? cleanText(raw, max) : { text: tidy(raw, max), hidPrivate: false, hidBad: false };
+}
+
+/** The start of a message for the bubble over the avatar. */
+export const forBubble = (text: string) => (text.length > MAX_SAY ? text.slice(0, MAX_SAY - 1).trimEnd() + '…' : text);
+
+export function cleanText(raw: unknown, max = MAX_SAY): Cleaned {
+  let text = tidy(raw, max);
   let hidPrivate = false;
   let hidBad = false;
   text = text.replace(LINK, () => ((hidPrivate = true), '•••'));
@@ -98,7 +117,7 @@ export function sanitizeNet(raw: unknown): AvatarNet | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const say = r.say && typeof r.say === 'object' ? (r.say as Record<string, unknown>) : null;
-  const sayText = say ? cleanText(say.t).text : '';
+  const sayText = say ? tidy(say.t, MAX_SAY) : '';
   return {
     nick: cleanNick(r.nick),
     avatar: oneOf(r.avatar, AVATARS, 'mia'),
@@ -117,6 +136,34 @@ export function sanitizeNet(raw: unknown): AvatarNet | null {
 }
 
 export { AVATARS, STATUSES };
+
+export interface FileMeta {
+  name: string;
+  /** A MIME type; anything odd becomes 'application/octet-stream'. */
+  type: string;
+  size: number;
+}
+/** Pictures shown right in the chat; every other file is only offered for download. */
+const PICTURES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+export const isPicture = (type: string) => PICTURES.includes(type);
+
+/** What is said about a file (by the sender's browser) is rebuilt from checked fields; null when it cannot be a file. */
+export function cleanFileMeta(raw: unknown): FileMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const size = typeof r.size === 'number' && Number.isFinite(r.size) ? Math.floor(r.size) : 0;
+  if (size <= 0 || size > MAX_FILE) return null;
+  // no folders, no characters a file name cannot have, no dots in front
+  const name =
+    (typeof r.name === 'string' ? r.name : '')
+      .replace(INVISIBLE, '')
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .replace(/^\.+/, '')
+      .trim()
+      .slice(-80) || 'file';
+  const type = typeof r.type === 'string' && /^[\w.+-]{1,40}\/[\w.+-]{1,60}$/.test(r.type) ? r.type.toLowerCase() : 'application/octet-stream';
+  return { name, type, size };
+}
 
 /** Allows a short burst, then about one message per second. */
 export class RateLimit {

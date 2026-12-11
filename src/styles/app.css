@@ -997,6 +997,125 @@ input[type='range']::-moz-range-thumb {
   z-index: 6;
 }
 
+/* chat: free text with links, a copy button on each message, files and pictures */
+.chat.is-drop {
+  outline: 3px dashed var(--blue-d);
+  outline-offset: -8px;
+}
+.chat-log,
+.chat-log p,
+.chat-file {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.chat-log a {
+  color: #2f5f9e;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.chat-msg {
+  position: relative;
+  padding-right: 22px;
+}
+.chat-copy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  padding: 2px;
+  color: var(--ink2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  opacity: 0.35;
+}
+.chat-msg:hover .chat-copy,
+.chat-copy:focus-visible {
+  opacity: 1;
+}
+.chat-file {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin: 0 0 7px;
+}
+.chat-file b {
+  color: #9a5418;
+}
+.chat-file.me b {
+  color: #3f6fae;
+}
+.chat-pic {
+  display: block;
+  max-width: 100%;
+  max-height: 150px;
+  border: 2px solid var(--ink);
+  image-rendering: auto;
+}
+.chat-file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.chat-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.chat-save {
+  display: inline-flex;
+  flex: none;
+  padding: 2px 4px;
+  color: var(--ink);
+  background: var(--green);
+  border: 2px solid var(--ink);
+}
+.chat-failed {
+  color: #b3403f;
+  font-weight: 700;
+}
+.chat-form .chat-attach {
+  background: var(--paper2);
+  border-left: 0;
+  border-right: 2px solid var(--ink);
+}
+.voice-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  background: var(--blue);
+  border: 3px solid var(--ink);
+}
+.voice-btn:hover {
+  background: #b4cff5;
+}
+.voice-float {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 5;
+}
+.share-btn {
+  margin-top: 8px;
+}
+.voice-btn.is-compact {
+  padding: 1px 6px;
+  font-family: var(--body);
+  font-size: 12px;
+  border-width: 2px;
+}
+
 .toast {
   position: absolute;
   top: 10px;
@@ -1145,6 +1264,13 @@ input[type='range']::-moz-range-thumb {
   .banner .nes-btn {
     flex: none;
   }
+  /* the voice button keeps only its headphones here, so that the words beside it have room */
+  .banner .voice-btn > span:not(.ico) {
+    display: none;
+  }
+  .banner .voice-btn {
+    padding: 6px 8px;
+  }
   /* While furnishing, the room is small and this strip would cover its lower rows;
      the panel below says the same, and R / Del are keyboard keys anyway. */
   .app.has-panel .hint {
@@ -1157,6 +1283,31 @@ input[type='range']::-moz-range-thumb {
   }
   .room-scroll::-webkit-scrollbar {
     display: none;
+  }
+  /* iPhones zoom the whole page in when a field with letters smaller than 16px gets the cursor */
+  .chat-form input {
+    font-size: 16px;
+  }
+  /* buttons a finger can hit */
+  .chat-msg {
+    min-height: 30px;
+    padding-right: 38px;
+  }
+  .chat-copy {
+    top: -5px;
+    padding: 8px;
+    opacity: 0.6;
+  }
+  .chat-save {
+    padding: 7px 9px;
+  }
+  .chat-form button {
+    min-width: 44px;
+    min-height: 42px;
+    justify-content: center;
+  }
+  .voice-btn.is-compact {
+    padding: 5px 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

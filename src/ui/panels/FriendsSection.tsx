@@ -4,6 +4,7 @@ import { newInvite, openRoom, visit } from '../../net';
 import { friendLink, newFriendInvite, parseFriendLink } from '../../net/social';
 import { MAX_FRIENDS, MAX_PENDING, useApp, useLive, type Friend } from '../../state/store';
 import { AvatarPic, Btn, Card, cx, Icon } from '../kit';
+import { copyText as copy } from '../share';
 import { InterestDots, Interests, statusText } from './ClubsSection';
 
 const L = {
@@ -120,12 +121,8 @@ export function joinFriendLink(input: string, lang: 'uk' | 'en'): boolean {
 }
 
 async function copyText(text: string, done: string, label: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    useLive.getState().showToast(done);
-  } catch {
-    window.prompt(label, text);
-  }
+  if (await copy(text)) useLive.getState().showToast(done);
+  else window.prompt(label, text);
 }
 
 function FriendRow({ f }: { f: Friend }) {

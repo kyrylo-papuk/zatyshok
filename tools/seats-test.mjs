@@ -38,6 +38,12 @@ async function open(tag, room) {
 
 // ---- plan the showrooms with the app's own catalog, as Vite serves it
 const planner = await open('plan');
+if (!(await planner.evaluate(() => import('/src/game/catalog.ts').then(() => true, () => false)))) {
+  // the built site has no source files to read the catalog from
+  console.log('SKIPPED: this test reads the furniture catalog from the source, so it needs the dev server (npm run dev)');
+  await browser.close();
+  process.exit(0);
+}
 const plan = await planner.evaluate(async () => {
   const { CATALOG, CATALOG_LIST, ROOM_W, ROWS, sizeOf } = await import('/src/game/catalog.ts');
   const desk = 'desk_simple';

@@ -25,6 +25,9 @@ const TESTS = [
   ['club', 'club-test.mjs'],
   ['places', 'places-test.mjs'],
   ['places-phone', 'places-test.mjs', '--phone'],
+  ['chat', 'chat-test.mjs'],
+  ['chat-phone', 'chat-test.mjs', '--phone'],
+  ['calendar', 'calendar-test.mjs'],
   ['firstrun', 'firstrun-test.mjs'],
   ['requests', 'requests-check.mjs'],
 ].filter(([name]) => !only.length || only.some((o) => name === o || name.startsWith(o + '-')));

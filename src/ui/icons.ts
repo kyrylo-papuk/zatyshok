@@ -5,6 +5,7 @@ import bed from 'pixelarticons/svg/bed.svg?raw';
 import bell from 'pixelarticons/svg/bell.svg?raw';
 import bookOpen from 'pixelarticons/svg/book-open.svg?raw';
 import calendar from 'pixelarticons/svg/calendar.svg?raw';
+import camera from 'pixelarticons/svg/camera.svg?raw';
 import chart from 'pixelarticons/svg/chart-bar-big.svg?raw';
 import check from 'pixelarticons/svg/check.svg?raw';
 import chevronLeft from 'pixelarticons/svg/chevron-left.svg?raw';
@@ -14,6 +15,11 @@ import close from 'pixelarticons/svg/close.svg?raw';
 import cloud from 'pixelarticons/svg/cloud.svg?raw';
 import coffee from 'pixelarticons/svg/coffee.svg?raw';
 import copy from 'pixelarticons/svg/copy.svg?raw';
+import download from 'pixelarticons/svg/download.svg?raw';
+import attachment from 'pixelarticons/svg/attachment.svg?raw';
+import mic from 'pixelarticons/svg/mic.svg?raw';
+import upload from 'pixelarticons/svg/upload.svg?raw';
+import file from 'pixelarticons/svg/file.svg?raw';
 import door from 'pixelarticons/svg/door-closed.svg?raw';
 import externalLink from 'pixelarticons/svg/external-link.svg?raw';
 import fire from 'pixelarticons/svg/fire.svg?raw';
@@ -52,6 +58,8 @@ import sun from 'pixelarticons/svg/sun.svg?raw';
 import target from 'pixelarticons/svg/target.svg?raw';
 import trash from 'pixelarticons/svg/trash.svg?raw';
 import trophy from 'pixelarticons/svg/trophy.svg?raw';
+import share from 'pixelarticons/svg/share.svg?raw';
+import smile from 'pixelarticons/svg/smile.svg?raw';
 import userPlus from 'pixelarticons/svg/user-plus.svg?raw';
 import users from 'pixelarticons/svg/users.svg?raw';
 import volume from 'pixelarticons/svg/volume-2.svg?raw';
@@ -60,9 +68,9 @@ import wind from 'pixelarticons/svg/wind.svg?raw';
 import zap from 'pixelarticons/svg/zap.svg?raw';
 
 export const ICONS = {
-  arrowLeft, arrowRight, bed, bell, bookOpen, calendar, chart, check, chevronLeft, chevronRight, clock, close, cloud, coffee, copy, door,
-  externalLink, fire, globe, hand, headphone, heart, home, hourglass, human, image, info, leaf, lightbulb, link, logout, message, minus,
-  moon, music, notes, pause, pencil, phone, play, plus, redo, reload, send, shield, sliders, sofa, sparkles, star, sun, target, trash, trophy,
+  arrowLeft, arrowRight, attachment, bed, bell, bookOpen, calendar, camera, chart, check, chevronLeft, chevronRight, clock, close, cloud, coffee, copy, door, download,
+  externalLink, file, fire, globe, hand, headphone, heart, home, hourglass, human, image, info, leaf, lightbulb, link, logout, message, mic, minus,
+  moon, music, notes, pause, pencil, phone, play, plus, redo, reload, send, share, shield, sliders, smile, sofa, sparkles, star, sun, target, trash, trophy, upload,
   userPlus, users, volume, volumeOff, wind, zap,
 };
 export type IconName = keyof typeof ICONS;

@@ -58,7 +58,7 @@ const roomSig = (p) => p.evaluate(() => {
 check('guest got the owner\'s room', (await roomSig(b)) === (await roomSig(a)), `${(await roomSig(b)).split(' ').length} items`);
 check('guest cannot edit', await b.locator('.dock .dock-btn').nth(0).isDisabled());
 
-// --- chat both ways, with the safety filter
+// --- chat both ways; friends write freely (the safe chat is a switch, see chat-test)
 const say = async (p, text) => {
   if (!(await p.locator('.chat-form input').count())) await p.locator('.chat-fab').click();
   await p.locator('.chat-form input').fill(text);
@@ -73,7 +73,7 @@ const logA = await a.locator('.chat-log').innerText();
 const logB = await b.locator('.chat-log').innerText();
 check('owner reads the guest\'s message', logA.includes('Повчимось разом'));
 check('guest reads the owner\'s message', logB.includes('Так!'));
-check('phone and link are hidden', !logB.includes('093') && !logB.includes('example.com') && logB.includes('•••'), logB.split('\n').slice(-2).join(' | '));
+check('the message arrives as written', logB.includes('093 123 45 67') && logB.includes('www.example.com') && !logB.includes('•••'), logB.split('\n').slice(-2).join(' | '));
 check('speech bubble shows over the avatar', (await a.locator('.who-say').allTextContents()).some((t) => t.includes('Повчимось')));
 
 // --- the guest sits down; the owner sees it
@@ -100,8 +100,12 @@ await a.locator('.dock .dock-btn').nth(7).click();
 await a.getByRole('button', { name: 'Попросити вийти' }).first().click();
 await b.locator('.banner').waitFor({ state: 'detached', timeout: real ? 30000 : 5000 }).catch(() => {});
 check('removed guest is back home', (await b.locator('.banner').count()) === 0 && !(await b.evaluate(() => location.hash)).includes('/r/'));
-await a.waitForTimeout(real ? 2500 : 600);
-check('owner no longer sees the guest', !(await tags(a)).includes('Тарас'), JSON.stringify(await tags(a)));
+// (the news that the guest left can take a moment longer when several tests run at once)
+const gone = await a
+  .waitForFunction(() => ![...document.querySelectorAll('.who .who-nick')].some((el) => el.textContent === 'Тарас'), null, { timeout: real ? 15000 : 5000 })
+  .then(() => true)
+  .catch(() => false);
+check('owner no longer sees the guest', gone, JSON.stringify(await tags(a)));
 
 console.log(results.every(Boolean) ? `ALL ${results.length} CHECKS PASSED` : `${results.filter((r) => !r).length} of ${results.length} CHECKS FAILED`);
 await browser.close();

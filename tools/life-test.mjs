@@ -27,6 +27,28 @@ page.on('pageerror', (e) => {
   console.log('[pageerror]', e.message);
 });
 
+// the page's clock shows the hour the test asks for and then runs as usual: by day the avatar studies and plays,
+// late in the evening it goes to bed, so the test must not depend on when it is run
+await page.addInitScript(() => {
+  const Real = Date;
+  let shift = 0;
+  class Shifted extends Real {
+    constructor(...a) {
+      if (a.length) super(...a);
+      else super(Real.now() + shift);
+    }
+    static now() {
+      return Real.now() + shift;
+    }
+  }
+  window.__setHour = (h) => {
+    const d = new Real();
+    shift = (h - d.getHours()) * 3600_000 - d.getMinutes() * 60_000;
+  };
+  window.__setHour(15);
+  window.Date = Shifted;
+});
+
 const profile = 'life' + Date.now();
 const key = 'zatyshok:v1:' + profile;
 const state = { profile: { nick: 'Оля', avatar: 'olya', age: 'teen', onboarded: true }, lightMode: 'day', lang: 'uk' };
@@ -63,6 +85,10 @@ const bannerPixels = () =>
     return n;
   });
 
+// ---- it lives by itself from the start ------------------------------------------------------------
+const started = await until('p.own.on && !!p.own.last', 9000);
+check('a few seconds after the room opens the avatar goes off to do something by itself', started, (await probe()).own.last);
+
 // ---- settings ---------------------------------------------------------------------------------
 await press(page.locator('.top-btn[aria-label="Налаштування"]'));
 const lifeCard = page.locator('.card', { hasText: 'Жива кімната' });
@@ -83,11 +109,30 @@ await press(page.locator('.panel-x'));
 await page.waitForTimeout(500);
 
 // ---- the avatar keeps itself busy -------------------------------------------------------------------
-await page.evaluate(() => (window.__game.engine.idleAfter = 1));
+// shorter stays so the test need not wait half a minute for each; getting it up first makes it start afresh
+// (late in the evening it goes to bed after a few quiet things, and then it would only sleep)
+await page.evaluate(() => {
+  const e = window.__game.engine;
+  e.idleAfter = 1;
+  e.holdAfter = 0;
+  e.stayFactor = 0.08;
+  e.standUp();
+});
 const busy = await until('p.own.on && !!p.own.last', 6000);
 const after = await probe();
 check('with nothing pressed for a while the avatar finds itself something to do', busy, `${after.own.last}, ${after.self.pose}`);
-await page.evaluate(() => (window.__game.engine.idleAfter = 600));
+const seen = [after.own.last];
+for (let i = 0; i < 60 && seen.length < 4; i++) {
+  await page.waitForTimeout(500);
+  const last = (await probe()).own.last;
+  if (last && last !== seen[seen.length - 1]) seen.push(last);
+}
+check('…and goes on from one thing to the next', seen.length >= 3, seen.join(' → '));
+await page.evaluate(() => {
+  const e = window.__game.engine;
+  e.idleAfter = 600;
+  e.holdAfter = 40;
+});
 // a click on the floor: the student takes over
 const floor = await page.evaluate(() => {
   const c = document.querySelector('.room canvas').getBoundingClientRect();
@@ -102,11 +147,29 @@ if (phone) await page.touchscreen.tap(fx[0], fx[1]);
 else await page.mouse.click(fx[0], fx[1]);
 await page.waitForTimeout(300);
 check('a click on the floor gives the avatar back to the student', !(await probe()).own.on, `canvas ${floor.map((v) => v.toFixed(0)).join(',')}`);
+// where the student sent it, it waits a while (here 3 s instead of 40), then goes on by itself
+await page.evaluate(() => {
+  const e = window.__game.engine;
+  e.idleAfter = 1;
+  e.holdAfter = 3;
+});
+await page.waitForTimeout(1500);
+const waiting = !(await probe()).own.on;
+check('…it waits where it was sent, then goes on by itself', waiting && (await until('p.own.on', 8000)), `waiting first: ${waiting}`);
+await page.evaluate(() => {
+  const e = window.__game.engine;
+  e.idleAfter = 600;
+  e.holdAfter = 40;
+  e.stayFactor = 1;
+});
 
 check('it sits down to play a game: status «грає»', (await act('play')) === 'play' && (await until("p.self.status === 'play'")));
-const statusText = await page.locator('.who-self .who-status').textContent();
-// the own avatar speaks of itself in the first person
-check('…the tag over its head says so', statusText.includes('граю'), statusText);
+// the own avatar speaks of itself in the first person (the tags are redrawn 20 times a second, so wait for it)
+const tagged = await page
+  .waitForFunction(() => document.querySelector('.who-self .who-status')?.textContent?.includes('граю'), null, { timeout: 2000 })
+  .then(() => true)
+  .catch(() => false);
+check('…the tag over its head says so', tagged, await page.locator('.who-self .who-status').textContent());
 const note = await page.locator('.who-self .who-say.is-note').textContent().catch(() => '');
 check('what it thinks shows in a dashed bubble', note.length > 2, note);
 check('…and is not sent to the others in the room', !(await probe()).self.say);
@@ -119,15 +182,32 @@ check('it dances', (await act('dance')) === 'dance' && (await until('p.own.dance
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/life${tag}-3-dance.png` });
 
+// where the student sits it down, it stays, however long nothing is pressed
+await page.evaluate(() => window.__game.engine.goSit(true));
+const seated = await until("p.self.pose === 'sit'", 8000);
+await page.evaluate(() => {
+  const e = window.__game.engine;
+  e.idleAfter = 1;
+  e.holdAfter = 1;
+  e.stayFactor = 0.08;
+});
+await page.waitForTimeout(4000);
+const kept = await probe();
+check('where the student sits it down, it stays', seated && kept.self.pose === 'sit' && !kept.own.on, `${kept.self.pose}, own ${kept.own.on}`);
+await page.evaluate(() => {
+  const e = window.__game.engine;
+  e.idleAfter = 600;
+  e.holdAfter = 40;
+  e.stayFactor = 1;
+});
+
 // ---- lesson reminders --------------------------------------------------------------------------
-const now = new Date();
-const startMin = now.getHours() * 60 + now.getMinutes() + 9;
-if (startMin + 40 < 24 * 60) {
-  const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  await page.evaluate(([start, end]) => window.__stores.app.getState().addLesson({ day: (new Date().getDay() + 6) % 7, start, end, title: 'Фізика' }), [hm(startMin), hm(startMin + 40)]);
-  const thought = await until("(p.note || '').includes('Фізика')", 3000);
-  check('the avatar thinks aloud about the next lesson', thought, (await probe()).note ?? '');
-} else check('the avatar thinks aloud about the next lesson (skipped: too close to midnight)', true);
+// (by the page's clock, which the test set to the afternoon)
+const startMin = (await page.evaluate(() => new Date().getHours() * 60 + new Date().getMinutes())) + 9;
+const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+await page.evaluate(([start, end]) => window.__stores.app.getState().addLesson({ day: (new Date().getDay() + 6) % 7, start, end, title: 'Фізика' }), [hm(startMin), hm(startMin + 40)]);
+const thought = await until("(p.note || '').includes('Фізика')", 3000);
+check('the avatar thinks aloud about the next lesson', thought, (await probe()).note ?? '');
 
 // ---- surprises --------------------------------------------------------------------------------
 await page.evaluate(() => window.__stores.app.getState().setLightMode('day'));
@@ -172,16 +252,50 @@ await page.waitForTimeout(400);
 const atNight = await surprise('plane');
 check('at night there is no plane, but a kind word comes instead', landed && atNight === 'kind' && !(await probe()).plane, `first plane gone: ${landed}, got ${atNight}`);
 
+// ---- late in the evening: a few quiet things, then to bed; in the morning it gets up ----------------
+await page.evaluate(() => {
+  window.__setHour(23);
+  const e = window.__game.engine;
+  e.idleAfter = 1;
+  e.holdAfter = 0;
+  e.stayFactor = 0.08;
+  e.standUp();
+});
+const evening = [];
+let asleep = false;
+for (let i = 0; i < 160 && !asleep; i++) {
+  await page.waitForTimeout(500);
+  const p = await probe();
+  if (p.own.on && p.own.last && p.own.last !== evening[evening.length - 1]) evening.push(p.own.last);
+  asleep = p.self.pose === 'sleep';
+}
+const quiet = evening.slice(0, -1);
+check(
+  'late in the evening it potters about quietly, then goes to bed by itself',
+  asleep && evening[evening.length - 1] === 'bed' && quiet.length >= 3 && !quiet.some((k) => ['study', 'play', 'dance', 'bed'].includes(k)),
+  evening.join(' → '),
+);
+await page.evaluate(() => window.__setHour(8));
+const up = await until("p.self.pose !== 'sleep'", 15000);
+check('…and in the morning it gets up by itself', up, (await probe()).note ?? '');
+await page.evaluate(() => window.__setHour(15));
+
 // ---- a switched-off life stays still ----------------------------------------------------------------
 await page.evaluate(() => {
   window.__stores.app.getState().setAutoLife(false);
-  window.__game.engine.standUp();
-  window.__game.engine.idleAfter = 1;
+  const e = window.__game.engine;
+  e.standUp();
+  e.idleAfter = 1;
+  e.holdAfter = 0;
 });
-const last = (await probe()).own.last;
+const was = await probe();
 await page.waitForTimeout(3000);
 const still = await probe();
-check('with the own life off the avatar stays where it is', still.own.last === last && still.self.pose === 'stand' && !still.self.emote, `${still.own.last}, ${still.self.pose}`);
+check(
+  'with the own life off the avatar stays where it is',
+  still.own.last === was.own.last && !still.own.on && still.self.pose === 'stand' && still.self.x === was.self.x && still.self.y === was.self.y && still.self.emote === was.self.emote,
+  `${still.own.last}, ${still.self.pose}, ${still.self.x},${still.self.y}`,
+);
 
 check('no script errors on the page', errors.length === 0, errors.join(' | '));
 

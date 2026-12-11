@@ -80,6 +80,30 @@
   background: var(--green);
   box-shadow: inset -2px -2px 0 var(--green-d);
 }
+.gcal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.how {
+  margin-top: 8px;
+}
+.how summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.how ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.how li + li {
+  margin-top: 5px;
+}
 
 /* bar charts */
 .bars {

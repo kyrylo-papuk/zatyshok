@@ -6,7 +6,8 @@ import { LINES, pickOne } from './lines';
  * The room's own little life, ticked twice a second from App.
  *
  * - The avatar thinks aloud about the next lesson: about half an hour before, ten minutes before, five minutes
- *   before (then an idle avatar sits down at the desk) and when it starts. Only this screen sees the thought.
+ *   before and when it starts (at those two an idle avatar sits down at the desk and stays there until the
+ *   lesson ends). Only this screen sees the thought.
  * - Now and then a warm surprise: a little plane crosses the window with a banner, a cat comes over to be
  *   stroked and "purrs" a kind word, a kind word floats over the room, or the avatar cheers itself on.
  *   The first one comes after a few minutes, then every 8–15 minutes; never while a focus timer runs,
@@ -34,7 +35,11 @@ export function tickLife() {
       if (mark && !thought.has(key)) {
         thought.add(key);
         e.think(mark === 'now' ? L.now(cur.lesson.title) : L.soon(mins, cur.lesson.title));
-        if (mark === '5') e.lessonSoon();
+        // five minutes before and at the start: an idle avatar goes to the desk and studies till the lesson ends
+        if (mark === '5' || mark === 'now') {
+          const [eh, em] = cur.lesson.end.split(':').map(Number);
+          e.lessonSoon(Math.max(60, (eh * 60 + em - (d.getHours() * 60 + d.getMinutes())) * 60));
+        }
       }
     }
   }

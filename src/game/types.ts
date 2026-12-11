@@ -54,6 +54,8 @@ export interface RoomState {
   weather?: Weather;
   /** Set for a meeting place (the café) instead of somebody's own room. */
   place?: Place;
+  /** A voice call the owner invites the guests to (Discord, Google Meet…): sent along with the room, never saved in it. */
+  voice?: string;
   pets: Pet[];
   items: PlacedItem[];
 }

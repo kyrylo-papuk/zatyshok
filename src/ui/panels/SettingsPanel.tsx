@@ -17,9 +17,12 @@ const L = {
     ages: { kid: 'до 13', teen: '13–17', adult: '18+' } as Record<AgeGroup, string>,
     lang: 'Мова',
     life: 'Жива кімната',
-    autoLife: 'Персонаж сам чимось займається, коли ти нічого не натискаєш, і нагадує про уроки',
+    autoLife: 'Персонаж сам ходить кімнатою, чимось займається і нагадує про уроки',
     kindness: 'Теплі сюрпризи: літачок за вікном, котик, добрі слова',
-    lifeHint: 'Друзі в гостях бачать, куди йде твій персонаж, але не бачать його думок і сюрпризів.',
+    lifeHint: 'Якщо посадиш персонажа сам, він сидітиме, поки не піднімеш. Друзі в гостях бачать, куди він іде, але не бачать його думок і сюрпризів.',
+    chat: 'Чат',
+    chatSafe: 'Безпечний чат: ховати посилання, номери телефонів і лайку',
+    chatHint: 'Зазвичай у чаті з друзями можна писати що завгодно й надсилати файли. З цим перемикачем посилання, телефони й лайка ховаються на цьому пристрої — і в тому, що ти пишеш, і в тому, що пишуть тобі.',
     data: 'Мої дані',
     dataText: 'Кімната, розклад, сон і статистика зберігаються тільки в цьому браузері на цьому пристрої. Ми нічого не збираємо і не бачимо. Якщо очистити дані браузера, вони зникнуть.',
     resetRoom: 'Повернути стандартну кімнату',
@@ -45,9 +48,12 @@ const L = {
     ages: { kid: 'under 13', teen: '13–17', adult: '18+' } as Record<AgeGroup, string>,
     lang: 'Language',
     life: 'A living room',
-    autoLife: 'My character keeps busy when I am not pressing anything, and reminds me of lessons',
+    autoLife: 'My character walks about the room, keeps busy and reminds me of lessons',
     kindness: 'Warm surprises: a plane outside, a cat, kind words',
-    lifeHint: 'Friends who visit see where your character goes, but not its thoughts or the surprises.',
+    lifeHint: 'If you sit your character down yourself, it stays there until you get it up. Friends who visit see where it goes, but not its thoughts or the surprises.',
+    chat: 'Chat',
+    chatSafe: 'Safe chat: hide links, phone numbers and swear words',
+    chatHint: 'Normally you can write anything in the chat with friends and send files. With this switch, links, phone numbers and swear words are hidden on this device — both in what you write and in what is written to you.',
     data: 'My data',
     dataText: 'Your room, schedule, sleep log and statistics are kept only in this browser on this device. We collect and see nothing. Clearing the browser data removes them.',
     resetRoom: 'Restore the default room',
@@ -73,6 +79,7 @@ export function SettingsPanel() {
   const profile = useApp((s) => s.profile);
   const autoLife = useApp((s) => s.autoLife);
   const kindness = useApp((s) => s.kindness);
+  const chatSafe = useApp((s) => s.chatSafe);
   const [nick, setNick] = useState(profile.nick);
   const toast = useLive.getState().showToast;
   const clean = cleanNick(nick);
@@ -131,6 +138,14 @@ export function SettingsPanel() {
           <span>{t.kindness}</span>
         </label>
         <p className="small muted">{t.lifeHint}</p>
+      </Card>
+
+      <Card title={t.chat}>
+        <label className="check-row">
+          <input type="checkbox" className="nes-checkbox" checked={chatSafe} onChange={(e) => useApp.getState().setChatSafe(e.target.checked)} />
+          <span>{t.chatSafe}</span>
+        </label>
+        <p className="small muted">{t.chatHint}</p>
       </Card>
 
       <Card title={t.data} tone="cool">

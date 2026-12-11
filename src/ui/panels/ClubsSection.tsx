@@ -6,6 +6,7 @@ import { clubLink, newClub, parseClubLink, shareRoomWith } from '../../net/socia
 import { INTEREST, INTERESTS, MAX_INTERESTS } from '../../social/interests';
 import { MAX_CLUBS, useApp, useLive, type Club } from '../../state/store';
 import { AvatarPic, Btn, Card, cx, Icon } from '../kit';
+import { copyText } from '../share';
 
 const L = {
   uk: {
@@ -175,12 +176,8 @@ function ClubCard({ club }: { club: Club }) {
   const roomOpen = net.role === 'host' && net.status !== 'off';
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(clubLink(club));
-      toast(t.copied);
-    } catch {
-      window.prompt(t.link, clubLink(club));
-    }
+    if (await copyText(clubLink(club))) toast(t.copied);
+    else window.prompt(t.link, clubLink(club));
   };
   const invite = () => {
     if (!roomOpen) openRoom();
