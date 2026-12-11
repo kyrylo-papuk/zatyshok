@@ -162,6 +162,8 @@ interface AppState {
   cafe: RoomState | null;
   /** Chat as it was at first: links, phone numbers and swear words are hidden on this device (off by default). */
   chatSafe: boolean;
+  /** Keep the screen on while a focus timer runs or the room is open to friends. */
+  keepAwake: boolean;
   /** A voice call the people in the own room are invited to (Discord, Google Meet, Zoom…); '' is none. */
   voiceLink: string;
   /** A Discord webhook of the student's own server, to post the invitation there; kept on this device only. */
@@ -169,6 +171,7 @@ interface AppState {
 
   setCafe(room: RoomState | null): void;
   setChatSafe(on: boolean): void;
+  setKeepAwake(on: boolean): void;
   setVoiceLink(link: string): void;
   setDiscordHook(url: string): void;
   /** Add several lessons at once (from a calendar file); those already in the schedule are left out. Returns how many were added. */
@@ -239,6 +242,7 @@ const initial = () => ({
   kindness: true,
   cafe: null as RoomState | null,
   chatSafe: false,
+  keepAwake: true,
   voiceLink: '',
   discordHook: '',
 });
@@ -274,6 +278,7 @@ export const useApp = create<AppState>()(
       setKindness: (kindness) => set({ kindness }),
       setCafe: (cafe) => set({ cafe }),
       setChatSafe: (chatSafe) => set({ chatSafe }),
+      setKeepAwake: (keepAwake) => set({ keepAwake }),
       setVoiceLink: (voiceLink) => set({ voiceLink }),
       setDiscordHook: (discordHook) => set({ discordHook }),
       addLessons: (list) => {

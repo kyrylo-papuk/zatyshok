@@ -4,7 +4,7 @@ import { newInvite, openRoom, visit } from '../../net';
 import { friendLink, newFriendInvite, parseFriendLink } from '../../net/social';
 import { MAX_FRIENDS, MAX_PENDING, useApp, useLive, type Friend } from '../../state/store';
 import { AvatarPic, Btn, Card, cx, Icon } from '../kit';
-import { copyText as copy } from '../share';
+import { canShare, copyText as copy, share } from '../share';
 import { InterestDots, Interests, statusText } from './ClubsSection';
 
 const L = {
@@ -14,6 +14,8 @@ const L = {
     inviteHint: 'Створи посилання й надішли його одній людині, яку знаєш. Воно спрацює один раз.',
     make: 'Створити посилання',
     copy: 'Скопіювати',
+    shareLink: 'Надіслати в месенджер',
+    shareText: 'Додай мене в друзі в «Затишку» 🙂',
     copied: 'Скопійовано! Надішли посилання другові.',
     tooMany: `Уже ${MAX_PENDING} запрошень чекають. Скасуй якесь, щоб створити нове.`,
     fullList: `У списку вже ${MAX_FRIENDS} друзів і запрошень.`,
@@ -58,6 +60,8 @@ const L = {
     inviteHint: 'Make a link and send it to one person you know. It works once.',
     make: 'Make a link',
     copy: 'Copy',
+    shareLink: 'Send in a messenger',
+    shareText: 'Add me as a friend in Zatyshok 🙂',
     copied: 'Copied! Send the link to your friend.',
     tooMany: `${MAX_PENDING} invites are already waiting. Cancel one to make a new one.`,
     fullList: `Your list already has ${MAX_FRIENDS} friends and invites.`,
@@ -243,6 +247,11 @@ export function FriendsSection() {
         ) : (
           <Btn kind="primary" icon="userPlus" block onClick={make}>
             {t.make}
+          </Btn>
+        )}
+        {shown && canShare() && (
+          <Btn icon="share" block className="share-btn" onClick={() => void share({ title: 'Затишок', text: t.shareText, url: friendLink(shown) })}>
+            {t.shareLink}
           </Btn>
         )}
         {waiting.length > 0 && (

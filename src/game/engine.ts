@@ -16,6 +16,9 @@ const C = 2;
 const WALK_SPEED = 150; // units per second
 const ROW: Record<Dir, number> = { N: 0, W: 1, S: 2, E: 3 };
 /** How long the avatar keeps at each of its own activities once there, in seconds: least and most. */
+/** A bubble that holds nothing but an emoji (a quick reaction) is shown bigger. */
+const onlyEmoji = (s: string) => s.length > 0 && s.length <= 8 && /^\p{Extended_Pictographic}/u.test(s) && !/[\p{L}\p{N}]/u.test(s);
+
 const STAY: Record<string, [number, number]> = {
   wander: [3, 7],
   stretch: [3, 5],
@@ -393,6 +396,29 @@ export class RoomEngine {
 
   get logicalSize(): [number, number] {
     return [ROOM_W, ROOM_H];
+  }
+
+  /**
+   * A picture of the room as it is this moment, `k` pixels to a room unit (a whole number, so the pixels stay
+   * even), without the furnishing marks. Null while the graphics are still loading.
+   */
+  photo(k = 2): HTMLCanvasElement | null {
+    if (!sheetsReady()) return null;
+    const edit = this.editMode;
+    const ghost = this.ghost;
+    this.editMode = false;
+    this.ghost = null;
+    this.draw();
+    const c = document.createElement('canvas');
+    c.width = ROOM_W * k;
+    c.height = ROOM_H * k;
+    const g = c.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(this.out, 0, 0, c.width, c.height);
+    this.editMode = edit;
+    this.ghost = ghost;
+    this.draw();
+    return c;
   }
 
   /** How many screen pixels one room unit is painted with (whole number); CSS then fits the view to the page. */
@@ -2439,6 +2465,7 @@ export class RoomEngine {
       if (say.textContent !== sayText) say.textContent = sayText;
       say.style.display = sayText ? '' : 'none';
       say.classList.toggle('is-note', !!cur && cur === note);
+      say.classList.toggle('is-emoji', onlyEmoji(sayText));
       const st = this.hooks.statusText(a.net);
       if (status.textContent !== st) status.textContent = st;
       status.style.display = st ? '' : 'none';

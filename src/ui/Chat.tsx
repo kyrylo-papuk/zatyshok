@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
 import { useTr } from '../i18n';
-import { sendChat, sendFile } from '../net';
+import { react, REACTIONS, sendChat, sendFile } from '../net';
 import { voiceLink } from '../net/links';
 import { MAX_CHAT } from '../net/safety';
 import { useApp, useLive, type ChatFile, type ChatMsg } from '../state/store';
@@ -16,6 +16,7 @@ const L = {
     ruleSafe: 'Безпечний чат увімкнено: посилання, телефони й лайка ховаються. Будьмо добрими одне до одного 🙂',
     send: 'Надіслати',
     attach: 'Надіслати файл',
+    react: 'Швидка реакція',
     copy: 'Скопіювати повідомлення',
     copied: 'Скопійовано',
     save: 'Зберегти',
@@ -35,6 +36,7 @@ const L = {
     ruleSafe: 'Safe chat is on: links, phone numbers and swear words are hidden. Let us be kind to each other 🙂',
     send: 'Send',
     attach: 'Send a file',
+    react: 'Quick reaction',
     copy: 'Copy the message',
     copied: 'Copied',
     save: 'Save',
@@ -196,6 +198,13 @@ export function Chat() {
             </p>
           ),
         )}
+      </div>
+      <div className="chat-react" role="group" aria-label={t.react}>
+        {REACTIONS.map((e) => (
+          <button type="button" key={e} aria-label={`${t.react}: ${e}`} onClick={() => react(e)}>
+            {e}
+          </button>
+        ))}
       </div>
       {/* outside the form, so that the form holds one field: the text */}
       <input

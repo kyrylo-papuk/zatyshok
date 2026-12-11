@@ -20,6 +20,9 @@ const L = {
     autoLife: 'Персонаж сам ходить кімнатою, чимось займається і нагадує про уроки',
     kindness: 'Теплі сюрпризи: літачок за вікном, котик, добрі слова',
     lifeHint: 'Якщо посадиш персонажа сам, він сидітиме, поки не піднімеш. Друзі в гостях бачать, куди він іде, але не бачать його думок і сюрпризів.',
+    screen: 'Екран',
+    keepAwake: 'Не гасити екран, поки йде фокус або кімната відкрита для друзів',
+    awakeHint: 'Коли телефон гасить екран, сторінка засинає: таймер не видно, а друзі втрачають звʼязок із кімнатою. Працює не в усіх браузерах.',
     chat: 'Чат',
     chatSafe: 'Безпечний чат: ховати посилання, номери телефонів і лайку',
     chatHint: 'Зазвичай у чаті з друзями можна писати що завгодно й надсилати файли. З цим перемикачем посилання, телефони й лайка ховаються на цьому пристрої — і в тому, що ти пишеш, і в тому, що пишуть тобі.',
@@ -51,6 +54,9 @@ const L = {
     autoLife: 'My character walks about the room, keeps busy and reminds me of lessons',
     kindness: 'Warm surprises: a plane outside, a cat, kind words',
     lifeHint: 'If you sit your character down yourself, it stays there until you get it up. Friends who visit see where it goes, but not its thoughts or the surprises.',
+    screen: 'Screen',
+    keepAwake: 'Keep the screen on while a focus timer runs or the room is open to friends',
+    awakeHint: 'When a phone turns its screen off, the page goes to sleep: the timer is out of sight and friends lose the connection to the room. Not every browser supports this.',
     chat: 'Chat',
     chatSafe: 'Safe chat: hide links, phone numbers and swear words',
     chatHint: 'Normally you can write anything in the chat with friends and send files. With this switch, links, phone numbers and swear words are hidden on this device — both in what you write and in what is written to you.',
@@ -80,6 +86,7 @@ export function SettingsPanel() {
   const autoLife = useApp((s) => s.autoLife);
   const kindness = useApp((s) => s.kindness);
   const chatSafe = useApp((s) => s.chatSafe);
+  const keepAwake = useApp((s) => s.keepAwake);
   const [nick, setNick] = useState(profile.nick);
   const toast = useLive.getState().showToast;
   const clean = cleanNick(nick);
@@ -146,6 +153,14 @@ export function SettingsPanel() {
           <span>{t.chatSafe}</span>
         </label>
         <p className="small muted">{t.chatHint}</p>
+      </Card>
+
+      <Card title={t.screen}>
+        <label className="check-row">
+          <input type="checkbox" className="nes-checkbox" checked={keepAwake} onChange={(e) => useApp.getState().setKeepAwake(e.target.checked)} />
+          <span>{t.keepAwake}</span>
+        </label>
+        <p className="small muted">{t.awakeHint}</p>
       </Card>
 
       <Card title={t.data} tone="cool">

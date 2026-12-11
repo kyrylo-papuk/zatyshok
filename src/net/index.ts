@@ -121,6 +121,9 @@ function cleanPets(raw: unknown): Pet[] {
 
 const recvLimits = new Map<string, RateLimit>();
 const sendLimit = new RateLimit(4, 5000);
+const reactLimit = new RateLimit(6, 5000);
+/** Quick reactions: one tap shows the emoji over the avatar for everybody in the room. Nothing goes into the chat. */
+export const REACTIONS = ['👋', '💛', '😂', '👍', '🎉', '🔥', '☕'];
 const fileRecvLimits = new Map<string, RateLimit>();
 const fileSendLimit = new RateLimit(4, 30_000);
 /** Files on their way in: who + name + size → the chat message that shows the progress. */
@@ -395,6 +398,13 @@ export function sendChat(raw: string): 'ok' | 'empty' | 'slow' {
   live.pushChat({ id: uid(), from: 'me', nick: useApp.getState().profile.nick, text: c.text, at: Date.now(), self: true });
   if (c.hidPrivate) live.pushChat(sys(t().hidden));
   return 'ok';
+}
+
+/** Show a quick reaction over the avatar. False when it is not one of the reactions or they come too fast. */
+export function react(emoji: string): boolean {
+  if (!REACTIONS.includes(emoji) || !reactLimit.ok()) return false;
+  game.engine?.say(emoji);
+  return true;
 }
 
 /**

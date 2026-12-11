@@ -10,6 +10,7 @@ import { Chat, VoiceButton } from './Chat';
 import type { IconName } from './icons';
 import { Btn, cx, Icon, Toast } from './kit';
 import { Onboarding } from './Onboarding';
+import { takePhoto } from './photo';
 import { CalmPanel } from './panels/CalmPanel';
 import { EditPanel } from './panels/EditPanel';
 import { FocusPanel } from './panels/FocusPanel';
@@ -23,6 +24,7 @@ import { SettingsPanel } from './panels/SettingsPanel';
 import { SleepPanel } from './panels/SleepPanel';
 import { WeekPanel } from './panels/WeekPanel';
 import { RoomView } from './RoomView';
+import { watchWake } from './wake';
 
 const L = {
   uk: {
@@ -46,6 +48,9 @@ const L = {
     soon: (title: string, m: number) => `Через ${m} хв: ${title}`,
     ownLink: 'Це запрошення у твою власну кімнату 🙂',
     hintLive: 'Натисни на підлогу, стілець чи ліжко · персонажа можна перетягувати',
+    photo: 'Сфотографувати кімнату',
+    photoSaved: 'Фото кімнати збережено 📸',
+    photoFailed: 'Не вдалося зробити фото. Спробуй ще раз.',
     hintEdit: 'Обери предмет і клацни в кімнаті · R — повернути · Del — прибрати',
     lang: 'EN',
   },
@@ -70,6 +75,9 @@ const L = {
     soon: (title: string, m: number) => `In ${m} min: ${title}`,
     ownLink: 'This is an invite to your own room 🙂',
     hintLive: 'Tap the floor, a chair or the bed · you can drag your character',
+    photo: 'Take a photo of the room',
+    photoSaved: 'The photo of the room is saved 📸',
+    photoFailed: 'Could not take the photo. Try again.',
     hintEdit: 'Pick an item, then click in the room · R rotates · Del removes',
     lang: 'UA',
   },
@@ -180,6 +188,27 @@ function Dock({ visiting }: { visiting: boolean }) {
 
 const reminded = new Set<string>();
 
+/** A camera in the corner of the room: saves a picture of it (on a phone, opens the share sheet). */
+function PhotoButton() {
+  const t = useTr(L);
+  const [flash, setFlash] = useState(false);
+  const snap = async () => {
+    setFlash(true);
+    setTimeout(() => setFlash(false), 400);
+    const how = await takePhoto();
+    if (how === 'saved') useLive.getState().showToast(t.photoSaved);
+    else if (how === 'failed') useLive.getState().showToast(t.photoFailed);
+  };
+  return (
+    <>
+      <button type="button" className="photo-fab" aria-label={t.photo} title={t.photo} onClick={() => void snap()}>
+        <Icon name="camera" />
+      </button>
+      {flash && <div className="photo-flash" aria-hidden />}
+    </>
+  );
+}
+
 export function App() {
   const t = useTr(L);
   const lang = useLang();
@@ -222,6 +251,7 @@ export function App() {
   useEffect(() => {
     if (!onboarded) return;
     startSocial();
+    watchWake();
     const go = () => {
       const social = location.hash.startsWith('#/c/') ? joinClubLink : location.hash.startsWith('#/f/') ? joinFriendLink : null;
       if (social) {
@@ -249,6 +279,7 @@ export function App() {
 
   // a short "how to move" hint for the first seconds in the room
   const [firstSeconds, setFirstSeconds] = useState(true);
+  const chatOpen = useLive((s) => s.chatOpen);
   useEffect(() => {
     if (!onboarded) return;
     const id = setTimeout(() => setFirstSeconds(false), 9000);
@@ -306,6 +337,7 @@ export function App() {
               </Btn>
             </div>
           )}
+          {!waiting && <PhotoButton />}
           {/* at home with the room open there is no banner: the voice button stands on its own */}
           {!waiting && !visiting && !place && (
             <div className="voice-float">
@@ -313,7 +345,7 @@ export function App() {
             </div>
           )}
           {!waiting && panel === 'edit' && !visiting && <div className="hint">{t.hintEdit}</div>}
-          {!waiting && !panel && firstSeconds && <div className="hint">{t.hintLive}</div>}
+          {!waiting && !panel && firstSeconds && !chatOpen && <div className="hint">{t.hintLive}</div>}
           {!waiting && <Chat />}
           <Toast />
         </div>

@@ -31,8 +31,11 @@ export async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-/** True when the device has its own "share" sheet (phones and tablets mostly). */
-export const canShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+/**
+ * True on a phone or tablet that has its own "share" sheet. Computers may have one too, but there a copied
+ * link is handier, so the buttons that open the sheet are for touch screens.
+ */
+export const canShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
 /**
  * Opens the device's "share" sheet: Telegram, Viber, Instagram and whatever else the person has.

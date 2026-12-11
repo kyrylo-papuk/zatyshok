@@ -28,6 +28,7 @@ const TESTS = [
   ['chat', 'chat-test.mjs'],
   ['chat-phone', 'chat-test.mjs', '--phone'],
   ['calendar', 'calendar-test.mjs'],
+  ['extras', 'extras-test.mjs'],
   ['firstrun', 'firstrun-test.mjs'],
   ['requests', 'requests-check.mjs'],
 ].filter(([name]) => !only.length || only.some((o) => name === o || name.startsWith(o + '-')));
