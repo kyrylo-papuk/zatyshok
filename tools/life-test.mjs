@@ -139,9 +139,23 @@ const floor = await page.evaluate(() => {
   return [c.x, c.y, c.width, c.height];
 });
 await page.locator('.room-scroll').evaluate((sc) => (sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2));
+// a bare bit of floor: a tap on a cat strokes it and a tap on a lamp switches it, neither takes the avatar over
 const fx = await page.evaluate(() => {
+  const e = window.__game.engine;
   const c = document.querySelector('.room canvas').getBoundingClientRect();
-  return [c.x + c.width * (480 / 960), c.y + c.height * (420 / 480)];
+  let spot = [480, 420];
+  search: for (const x of [480, 400, 560, 320, 640, 240, 720]) {
+    for (const y of [420, 440, 400]) {
+      const p = { x, y };
+      // a cat walks on, so keep clear of it by a step either side
+      const near = [-24, 0, 24].some((d) => e.hitPet({ x: x + d, y }));
+      if (!near && !e.liveHit(p) && !e.hitSelf(p)) {
+        spot = [x, y];
+        break search;
+      }
+    }
+  }
+  return [c.x + c.width * (spot[0] / 960), c.y + c.height * (spot[1] / 480)];
 });
 if (phone) await page.touchscreen.tap(fx[0], fx[1]);
 else await page.mouse.click(fx[0], fx[1]);
