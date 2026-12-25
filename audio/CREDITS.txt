@@ -1,0 +1,14 @@
+Audio used in this app. Everything here was released by its author under CC0 1.0 (public domain dedication);
+credit is not required but given gladly. All files were downloaded from OpenGameArt.org on 2026-12-09.
+
+MUSIC  (public/audio/music)
+  a-cup-of-tea.mp3, cat-cafe.mp3, countryside.mp3, florist.mp3, morning-rain.mp3, oceanside.mp3, rainy-forest.mp3
+      from "lofi Compilation" by TAD - https://opengameart.org/content/lofi-compilation - CC0
+  chill-lofi.mp3
+      "Chill lofi inspired" by omfgdude - https://opengameart.org/content/chill-lofi-inspired - CC0
+
+AMBIENT SOUNDS  (public/audio/ambient)
+  rain.mp3   "Rain (loopable)", loop 3, by Ylmir - https://opengameart.org/content/rain-loopable - CC0
+  fire.wav   "Fireplace Sound loop" by PagDev - https://opengameart.org/content/fireplace-sound-loop - CC0
+             (converted to mono 32 kHz 16-bit to make the file smaller)
+  night.mp3  "Crickets Ambient Noise - loopable" by Wolfgang_ - https://opengameart.org/content/crickets-ambient-noise-loopable - CC0

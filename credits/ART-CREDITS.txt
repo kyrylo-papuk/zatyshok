@@ -1,0 +1,1120 @@
+ART CREDITS - Zatyshok (cozy study room)
+========================================
+
+The room is seen from the side. Its furniture, lamps, plants, kitchen things and doors come from the
+pH64 pack by Stacy Kendra Love (Narcissist Interactive). The characters, the cats, the paintings, the bookcases, the
+laptop and the cup come from the Liberated Pixel Cup (LPC) community. The 14 views from the window come
+from free background packs by CraftPix.net, Luis Zuno (ansimuz), FabinhoSC and Vircon32. The little plane
+that sometimes crosses the window is by zwonky. All of them were downloaded from OpenGameArt.org on
+2026-12-09 and 2026-12-10.
+
+WHICH LICENCE THIS PROJECT USES
+Many of these works are offered under several licences at once (for example "CC-BY 4.0 / CC-BY 3.0 /
+GPL 3.0 / GPL 2.0 / OGA-BY 3.0"), and the person using the work may pick one. Wherever a choice is
+offered, this project uses the work under its Creative Commons or OGA-BY option and NOT under the GPL:
+  CC-BY 4.0     https://creativecommons.org/licenses/by/4.0/
+  CC-BY 3.0     https://creativecommons.org/licenses/by/3.0/
+  CC-BY-SA 3.0  https://creativecommons.org/licenses/by-sa/3.0/
+  CC-BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+  OGA-BY 3.0    https://static.opengameart.org/OGA-BY-3.0.txt
+  CC0 1.0       https://creativecommons.org/publicdomain/zero/1.0/
+Every work listed below has at least one of these options; none is GPL-only. The licence lines further
+down are copied from the original packs as they are, so the GPL is still named there as one of the
+choices the authors gave.
+
+CHANGES MADE
+- pH64 (assets/atlas.png): single sprites were cut out of the four sheets and packed into one image; the
+  outline colour was changed from brown-black (#322b28) to a soft plum (#2b2233). While the app runs,
+  wood, fabric and flower-pot colours are swapped for the colours a student picks, and the shade of a
+  lamp that is switched off is drawn grey.
+- LPC (assets/lpc.png, assets/chars/*.png): sprites were cut out of the original sheets and packed into
+  one image; character sheets were reduced to the walk, idle, sit and emote rows. Besides the four cats
+  of the pack, four more coats (grey, cream, smoky, lilac) were made by swapping the three fur colours of
+  the white cat for other tones.
+- Airplane Variations (also in assets/lpc.png): the blue ground of the sheet was made transparent.
+- Window views (assets/views/<view>-<part>.png): the layers of each background were laid over each
+  other back to front and cut to the shape of the window (some repeated side by side to make them wide
+  enough); "sky" holds the far layers and "land" the near ones. In "Urban Landscape" (the city by day)
+  the sky was recoloured to a clear blue and the teal buildings to lilac greys. In "Warped City" only
+  the sky and the far skyline are used. In the app the day and night pictures are cross-faded by the
+  time of day, darkened at night when a pack has no night version, and tinted at sunset.
+
+DRAWN BY THE APP ITSELF (no art pack)
+The wall (with its patterns: stripes, boards, panels, brick, stars), the floor (boards, carpet, tiles),
+the window frame and sill, the curtains, the rugs, the strings of lights, the glow of screens, the light
+of lamps and the time-of-day colouring are painted by the app's own code as plain shapes on the same
+pixel grid. So is the weather outside the window: rain streaks and drops on the glass, snowflakes, frost
+in the corners of the panes and snow on the ledge. So are the cat café's sign with cat ears and its chalk
+menu board, the banner the plane tows (their words are set in the Press Start 2P font, with a small
+heart), the cards with kind words, and the little effects: z's over a sleeper, hearts over a stroked cat,
+steam over a cup, water drops, music notes and sparkles. They contain no third-party art. The pictures
+of the ready-made rooms and of the café (assets/presets/*.png) are small screenshots of the app's own
+rooms, so they hold the same art as the room itself, under the same terms as assets/atlas.png and
+assets/lpc.png.
+
+SHARING THE CHANGED IMAGES
+You may copy and adapt the changed images on these terms, with the same credits as below:
+  assets/atlas.png                      CC-BY 4.0
+  assets/presets/*.png                  CC-BY-SA 4.0 (they show both pH64 and LPC art)
+  assets/lpc.png, assets/chars/*.png    CC-BY-SA 4.0 (the plane in assets/lpc.png is CC0 1.0)
+  assets/views/city-night-*.png, village-*, mountains-*, forest-*, river-*, fields-*, sea-*,
+  winter-*, underwater-*                OGA-BY 3.0
+  assets/views/desert-*                 CC-BY 4.0
+  assets/views/city-sky.png, city-land.png, skyline-*, dusk-*, space-*, cyberpunk-*   CC0 1.0
+This covers the art only: the licences above do not apply to the program code of the app.
+
+Thank you to every artist listed here.
+
+
+################################################################
+# FURNITURE, LAMPS, PLANTS, DOORS
+################################################################
+
+==== pH64 pixel pack (100s of sideview assets) ====
+Source: https://opengameart.org/content/ph64-pixel-pack-100s-of-sideview-assets
+Author: Stacy Kendra Love (PurpleHeart), Narcissist Interactive
+Licences offered: CC-BY 4.0 / CC-BY 3.0 / GPL 3.0 / GPL 2.0 / OGA-BY 3.0
+Used under: CC-BY 4.0
+Files used: pH64_furniture_OGA_alpha.png, pH64_electronics_OGA_alpha.png, pH64_plants_OGA_alpha.png,
+pH64_doors_and_windows_OGA_alpha.png
+The author's attribution notice, copied from the page: "Use any of the five licenses selected.
+Attribute me by name, Stacy Kendra Love. Attribute my brand, Narcissist Interactive, in addition to my
+name, if your work is published in video or game format. Provide a link to my resources if your work is
+published in an online gallery such as Instagram, OpenGameArt, deviantArt, or your personal gallery or
+blog."
+Also from these sheets (added on 2026-12-10, same pack and licence): the kitchen counter, fridge, stove,
+espresso machine, coffee maker, stand mixer, blender, microwave and toaster, two tall stools, a sewing
+machine, a camera on a tripod, a microphone, an exercise bike, a treadmill, a printer and a ceiling fan.
+In this app: "Furniture, lamps and plants: pH64 by Stacy Kendra Love, Narcissist Interactive (CC-BY 4.0),
+https://opengameart.org/content/ph64-pixel-pack-100s-of-sideview-assets"
+
+
+################################################################
+# THE VIEW FROM THE WINDOW
+################################################################
+
+==== Night city pixel art background ====
+Source: https://opengameart.org/content/night-city-pixel-art-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers 1-5 (the night sky and the city).
+
+==== Urban Landscape ====
+Source: https://opengameart.org/content/urban-landscape
+Author: Luis Zuno (@ansimuz)
+Licence: CC0 1.0 ("Artwork created by Luis Zuno (@ansimuz). License for Everyone. This piece is under a
+CC0 License")
+Used: the sky layer and the buildings layer (the day view).
+
+==== Skyline Background ====  (view "Мегаполіс" / Big city)
+Source: https://opengameart.org/content/skyline-background
+Author: FabinhoSC
+Licence: CC0 1.0 ("Public Domain. You don't have to give me credit if you don't want to.")
+Used: the layers of the sunset view (Atmosfere_02, Cloud_02, Back_02, Front_01, Water_04) and of a night
+view (Atmosfere_03, Stars_01, Cloud_01, Back_03, Front_02, Water_03).
+
+==== Village landscape Pixel Art Background ====  (view "Село" / Village)
+Source: https://opengameart.org/content/village-landscape-pixel-art-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers 1-4.
+
+==== Nature Landscape Pixel Background ====  (view "Гори" / Mountains)
+Source: https://opengameart.org/content/nature-landscape-pixel-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers 1-4.
+
+==== Simple Pixel Game Background with Trees ====  (view "Ліс" / Forest)
+Source: https://opengameart.org/content/simple-pixel-game-background-with-trees
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers 1-5.
+
+==== Mountain River Landscape Pixel Game Background ====  (view "Гірська річка" / Mountain river)
+Source: https://opengameart.org/content/mountain-river-landscape-pixel-game-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers "Plan 1" to "Plan 4".
+
+==== Summer pixel art seamless background ====  (view "Поле" / Fields)
+Source: https://opengameart.org/content/summer-pixel-art-seamless-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers 1-4.
+
+==== Pixel Ocean and Sky Background ====  (view "Море" / Sea, by day)
+Source: https://opengameart.org/content/pixel-ocean-and-sky-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers 1-3.
+
+==== Moon and Sea Pixel Art Background ====  (view "Море" / Sea, at night)
+Source: https://opengameart.org/content/moon-and-sea-pixel-art-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers 1-4.
+
+==== Snowy Summits Pixel Art Winter Background ====  (view "Зима" / Winter)
+Source: https://opengameart.org/content/snowy-summits-pixel-art-winter-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers "Plan 1" to "Plan 5".
+
+==== Multilayer scroll backgrounds ====  (view "Пустеля" / Desert)
+Source: https://opengameart.org/content/multilayer-scroll-backgrounds
+Author: Vircon32 (Carra)
+Licence: CC-BY 4.0
+Attribution asked for by the author: "Multilayer scroll backgrounds", by Vircon32 (Carra). Published at
+OpenGameArt under license CC-BY 4.0.
+Used: "Desert mountains", layers 1-4.
+
+==== Mountain at Dusk Background ====  (view "Захід сонця" / Sunset)
+Source: https://opengameart.org/content/mountain-at-dusk-background
+Author: Luis Zuno (@ansimuz)
+Licence: CC0 1.0
+Used: all five layers (the left half of the wide ones).
+
+==== Space Background ====  (view "Космос" / Space)
+Source: https://opengameart.org/content/space-background-3
+Author: Luis Zuno (@ansimuz)
+Licence: CC0 1.0 ("Artwork created by Luis Zuno (@ansimuz) ... CC0")
+Used: all five layers, the two planets placed as in the author's preview.
+
+==== Warped City ====  (view "Неонове місто" / Neon city)
+Source: https://opengameart.org/content/warped-city
+Author: Luis Zuno (@ansimuz)
+Licence: CC0 1.0 ("Credit is not required but appreciated.")
+Used: the sky and the far skyline (bg-1, bg-2).
+
+==== Underwater World Pixel Background ====  (view "Під водою" / Under water)
+Source: https://opengameart.org/content/underwater-world-pixel-background
+Author: CraftPix.net 2D Game Assets (https://craftpix.net/)
+Licence: OGA-BY 3.0
+Used: layers 1-5.
+
+################################################################
+# CHARACTERS
+################################################################
+Built with the Universal LPC Spritesheet Character Generator
+https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator
+The credits below were exported by the generator for each character (assets/chars/<name>.png).
+
+==== assets/chars/mia.png ====
+Generator link: https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/#sex=teen&body=Body_Color_light&head=Human_Female_light&expression=Neutral_light&hair=Bob_chestnut&clothes=Cardigan_teal&legs=Pants_navy&shoes=Basic_Shoes_brown
+
+body/bodies/teen/walk.png
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Evert
+		- TheraHedwig
+		- Benjamin K. Smith (BenCreating)
+		- MuffinElZangano
+		- Durrani
+		- Pierre Vigier (pvigier)
+		- Eliza Wyatt (ElizaWy)
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- https://opengameart.org/content/lpc-ladies
+		- https://opengameart.org/content/lpc-teen-unisex-base-clothes
+		- https://opengameart.org/content/lpc-jump-expanded
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://opengameart.org/content/lpc-be-seated
+		- https://gitlab.com/vagabondgame/lpc-characters
+		- https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+		- https://opengameart.org/content/lpc-jump-expanded
+
+head/heads/human/female/walk.png
+	- Note: original head by Redshrike, tweaks by BenCreating, modular version by bluecarrot16
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Benjamin K. Smith (BenCreating)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/
+		- https://opengameart.org/content/lpc-character-bases
+
+head/faces/female/neutral/walk.png
+	- Note: Original by Redshrike, Expressions by ElizaWy, mapped to all frames by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- JaidynReiman
+		- ElizaWy
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Head
+		- https://opengameart.org/content/ulpc-expanded-expressions
+
+hair/bob/adult/walk.png
+	- Note: Original by bluecarrot16. Edited and animated by ElizaWy.
+	- Licenses:
+		- CC0
+	- Authors:
+		- ElizaWy
+		- bluecarrot16
+	- Links:
+		- https://opengameart.org/content/lpc-hair
+		- https://github.com/ElizaWy/LPC/blob/main/Characters/Hair
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+
+torso/clothes/longsleeve/longsleeve2_cardigan/teen/walk.png
+	- Note: original by ElizaWy; spellcast/thrust/shoot/hurt/male adapted from original by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- ElizaWy
+		- JaidynReiman
+		- Stephen Challener (Redshrike)
+		- Johannes Sjölund (wulax)
+	- Links:
+		- http://opengameart.org/content/lpc-revised-character-basics
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+		- https://opengameart.org/content/lpc-expanded-simple-shirts
+
+legs/pants/thin/walk.png
+	- Note: original male pants by wulax, edited for female by Joe White, recolors and edits to v3 base by bluecarrot16, teen legs by ElizaWy derived from base, climb/jump/run/sit/emotes/revised combat by JaidynReiman based on ElizaWy's LPC Revised
+	- Licenses:
+		- OGA-BY 3.0
+		- GPL 3.0
+		- CC-BY-SA 3.0
+	- Authors:
+		- bluecarrot16
+		- JaidynReiman
+		- ElizaWy
+		- Joe White
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-pants
+
+feet/shoes/basic/thin/walk.png
+	- Note: original by wulax, edited for v3 base by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- JaidynReiman
+		- bluecarrot16
+		- Johannes Sjölund (wulax)
+	- Links:
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-socks-shoes
+
+==== assets/chars/dan.png ====
+Generator link: https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/#sex=teen&body=Body_Color_light&head=Human_Male_light&expression=Neutral_light&hair=Messy1_dark_brown&clothes=Longsleeve_2_maroon&legs=Pants_charcoal&shoes=Basic_Shoes_black
+
+body/bodies/teen/walk.png
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Evert
+		- TheraHedwig
+		- Benjamin K. Smith (BenCreating)
+		- MuffinElZangano
+		- Durrani
+		- Pierre Vigier (pvigier)
+		- Eliza Wyatt (ElizaWy)
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- https://opengameart.org/content/lpc-ladies
+		- https://opengameart.org/content/lpc-teen-unisex-base-clothes
+		- https://opengameart.org/content/lpc-jump-expanded
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://opengameart.org/content/lpc-be-seated
+		- https://gitlab.com/vagabondgame/lpc-characters
+		- https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+		- https://opengameart.org/content/lpc-jump-expanded
+
+head/heads/human/male/walk.png
+	- Note: original head by Redshrike, tweaks by BenCreating, modular version by bluecarrot16
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Benjamin K. Smith (BenCreating)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-character-bases
+
+head/faces/male/neutral/walk.png
+	- Note: Original by Redshrike, Expressions by ElizaWy, mapped to all frames by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- JaidynReiman
+		- ElizaWy
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Head
+		- https://opengameart.org/content/ulpc-expanded-expressions
+
+hair/messy1/adult/walk.png
+	- Licenses:
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- JaidynReiman
+		- Manuel Riecke (MrBeast)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-expanded-hair
+
+torso/clothes/longsleeve/longsleeve2/teen/walk.png
+	- Note: original by ElizaWy; spellcast/thrust/shoot/hurt/male adapted from original by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- ElizaWy
+		- JaidynReiman
+		- Stephen Challener (Redshrike)
+		- Johannes Sjölund (wulax)
+	- Links:
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+		- https://opengameart.org/content/lpc-expanded-simple-shirts
+
+legs/pants/thin/walk.png
+	- Note: original male pants by wulax, edited for female by Joe White, recolors and edits to v3 base by bluecarrot16, teen legs by ElizaWy derived from base, climb/jump/run/sit/emotes/revised combat by JaidynReiman based on ElizaWy's LPC Revised
+	- Licenses:
+		- OGA-BY 3.0
+		- GPL 3.0
+		- CC-BY-SA 3.0
+	- Authors:
+		- bluecarrot16
+		- JaidynReiman
+		- ElizaWy
+		- Joe White
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-pants
+
+feet/shoes/basic/thin/walk.png
+	- Note: original by wulax, edited for v3 base by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- JaidynReiman
+		- bluecarrot16
+		- Johannes Sjölund (wulax)
+	- Links:
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-socks-shoes
+
+==== assets/chars/olya.png ====
+Generator link: https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/#sex=teen&body=Body_Color_amber&head=Human_Female_amber&expression=Neutral_amber&hair=High_ponytail_blonde&clothes=Longsleeve_2_Scoop_lavender&legs=Leggings_slate&shoes=Basic_Shoes_white
+
+body/bodies/teen/walk.png
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Evert
+		- TheraHedwig
+		- Benjamin K. Smith (BenCreating)
+		- MuffinElZangano
+		- Durrani
+		- Pierre Vigier (pvigier)
+		- Eliza Wyatt (ElizaWy)
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- https://opengameart.org/content/lpc-ladies
+		- https://opengameart.org/content/lpc-teen-unisex-base-clothes
+		- https://opengameart.org/content/lpc-jump-expanded
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://opengameart.org/content/lpc-be-seated
+		- https://gitlab.com/vagabondgame/lpc-characters
+		- https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+		- https://opengameart.org/content/lpc-jump-expanded
+
+head/heads/human/female/walk.png
+	- Note: original head by Redshrike, tweaks by BenCreating, modular version by bluecarrot16
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Benjamin K. Smith (BenCreating)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/
+		- https://opengameart.org/content/lpc-character-bases
+
+head/faces/female/neutral/walk.png
+	- Note: Original by Redshrike, Expressions by ElizaWy, mapped to all frames by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- JaidynReiman
+		- ElizaWy
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Head
+		- https://opengameart.org/content/ulpc-expanded-expressions
+
+hair/high_ponytail/adult/fg/walk.png
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- JaidynReiman
+		- ElizaWy
+		- bluecarrot16
+	- Links:
+		- https://opengameart.org/content/lpc-hair
+		- https://opengameart.org/content/lpc-expanded-hair
+
+torso/clothes/longsleeve/longsleeve2_scoop/teen/walk.png
+	- Note: original by ElizaWy; spellcast/thrust/shoot/hurt/male adapted from original by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- ElizaWy
+		- JaidynReiman
+		- Stephen Challener (Redshrike)
+		- Johannes Sjölund (wulax)
+	- Links:
+		- http://opengameart.org/content/lpc-revised-character-basics
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+		- https://opengameart.org/content/lpc-expanded-simple-shirts
+
+legs/leggings/thin/walk.png
+	- Note: Original bases by Redshrike, thrust/shoot bases by Wulax, adapted from sara's leggings to v3 bases by bluecarrot16, jump/run/sit by JaidynReiman based on ElizaWy's and modified to match
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- bluecarrot16
+		- ElizaWy
+		- JaidynReiman
+		- Mandi Paugh
+		- William.Thompsonj
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- http://opengameart.org/content/sara-wizard
+		- https://opengameart.org/content/lpc-sara
+		- https://opengameart.org/content/lpc-expanded-pants
+
+feet/shoes/basic/thin/walk.png
+	- Note: original by wulax, edited for v3 base by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- JaidynReiman
+		- bluecarrot16
+		- Johannes Sjölund (wulax)
+	- Links:
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-socks-shoes
+
+==== assets/chars/taras.png ====
+Generator link: https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/#sex=teen&body=Body_Color_olive&head=Human_Male_olive&expression=Neutral_olive&hair=Curtains_black&clothes=Longsleeve_Polo_blue&legs=Pants_brown&shoes=Basic_Shoes_charcoal
+
+body/bodies/teen/walk.png
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Evert
+		- TheraHedwig
+		- Benjamin K. Smith (BenCreating)
+		- MuffinElZangano
+		- Durrani
+		- Pierre Vigier (pvigier)
+		- Eliza Wyatt (ElizaWy)
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- https://opengameart.org/content/lpc-ladies
+		- https://opengameart.org/content/lpc-teen-unisex-base-clothes
+		- https://opengameart.org/content/lpc-jump-expanded
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://opengameart.org/content/lpc-be-seated
+		- https://gitlab.com/vagabondgame/lpc-characters
+		- https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+		- https://opengameart.org/content/lpc-jump-expanded
+
+head/heads/human/male/walk.png
+	- Note: original head by Redshrike, tweaks by BenCreating, modular version by bluecarrot16
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Benjamin K. Smith (BenCreating)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-character-bases
+
+head/faces/male/neutral/walk.png
+	- Note: Original by Redshrike, Expressions by ElizaWy, mapped to all frames by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- JaidynReiman
+		- ElizaWy
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Head
+		- https://opengameart.org/content/ulpc-expanded-expressions
+
+hair/curtains/adult/walk.png
+	- Note: (star)
+	- Licenses:
+		- GPL 2.0
+		- GPL 3.0
+		- CC-BY 3.0
+	- Authors:
+		- Mandi Paugh
+		- bluecarrot16
+	- Links:
+		- https://opengameart.org/content/star-overland
+		- https://opengameart.org/content/lpc-hair
+
+torso/clothes/longsleeve/longsleeve2_polo/teen/walk.png
+	- Note: original by ElizaWy; spellcast/thrust/shoot/hurt/male adapted from original by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- ElizaWy
+		- JaidynReiman
+		- Stephen Challener (Redshrike)
+		- Johannes Sjölund (wulax)
+	- Links:
+		- http://opengameart.org/content/lpc-revised-character-basics
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+		- https://opengameart.org/content/lpc-expanded-simple-shirts
+
+legs/pants/thin/walk.png
+	- Note: original male pants by wulax, edited for female by Joe White, recolors and edits to v3 base by bluecarrot16, teen legs by ElizaWy derived from base, climb/jump/run/sit/emotes/revised combat by JaidynReiman based on ElizaWy's LPC Revised
+	- Licenses:
+		- OGA-BY 3.0
+		- GPL 3.0
+		- CC-BY-SA 3.0
+	- Authors:
+		- bluecarrot16
+		- JaidynReiman
+		- ElizaWy
+		- Joe White
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-pants
+
+feet/shoes/basic/thin/walk.png
+	- Note: original by wulax, edited for v3 base by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- JaidynReiman
+		- bluecarrot16
+		- Johannes Sjölund (wulax)
+	- Links:
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-socks-shoes
+
+==== assets/chars/ivy.png ====
+Generator link: https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/#sex=teen&body=Body_Color_bronze&head=Human_Female_bronze&expression=Neutral_bronze&hair=Curly_short_black&clothes=Cardigan_yellow&legs=Pants_slate&shoes=Basic_Shoes_brown
+
+body/bodies/teen/walk.png
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Evert
+		- TheraHedwig
+		- Benjamin K. Smith (BenCreating)
+		- MuffinElZangano
+		- Durrani
+		- Pierre Vigier (pvigier)
+		- Eliza Wyatt (ElizaWy)
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- https://opengameart.org/content/lpc-ladies
+		- https://opengameart.org/content/lpc-teen-unisex-base-clothes
+		- https://opengameart.org/content/lpc-jump-expanded
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://opengameart.org/content/lpc-be-seated
+		- https://gitlab.com/vagabondgame/lpc-characters
+		- https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+		- https://opengameart.org/content/lpc-jump-expanded
+
+head/heads/human/female/walk.png
+	- Note: original head by Redshrike, tweaks by BenCreating, modular version by bluecarrot16
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Benjamin K. Smith (BenCreating)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/
+		- https://opengameart.org/content/lpc-character-bases
+
+head/faces/female/neutral/walk.png
+	- Note: Original by Redshrike, Expressions by ElizaWy, mapped to all frames by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- JaidynReiman
+		- ElizaWy
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Head
+		- https://opengameart.org/content/ulpc-expanded-expressions
+
+hair/curly_short/adult/walk.png
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- ElizaWy
+	- Links:
+		- https://opengameart.org/content/lpc-hair
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+
+torso/clothes/longsleeve/longsleeve2_cardigan/teen/walk.png
+	- Note: original by ElizaWy; spellcast/thrust/shoot/hurt/male adapted from original by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- ElizaWy
+		- JaidynReiman
+		- Stephen Challener (Redshrike)
+		- Johannes Sjölund (wulax)
+	- Links:
+		- http://opengameart.org/content/lpc-revised-character-basics
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+		- https://opengameart.org/content/lpc-expanded-simple-shirts
+
+legs/pants/thin/walk.png
+	- Note: original male pants by wulax, edited for female by Joe White, recolors and edits to v3 base by bluecarrot16, teen legs by ElizaWy derived from base, climb/jump/run/sit/emotes/revised combat by JaidynReiman based on ElizaWy's LPC Revised
+	- Licenses:
+		- OGA-BY 3.0
+		- GPL 3.0
+		- CC-BY-SA 3.0
+	- Authors:
+		- bluecarrot16
+		- JaidynReiman
+		- ElizaWy
+		- Joe White
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-pants
+
+feet/shoes/basic/thin/walk.png
+	- Note: original by wulax, edited for v3 base by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- JaidynReiman
+		- bluecarrot16
+		- Johannes Sjölund (wulax)
+	- Links:
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-socks-shoes
+
+==== assets/chars/max.png ====
+Generator link: https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/#sex=teen&body=Body_Color_light&head=Human_Male_light&expression=Neutral_light&hair=Bedhead_ginger&clothes=TShirt_green&legs=Pants_navy&shoes=Basic_Shoes_gray
+
+body/bodies/teen/walk.png
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Evert
+		- TheraHedwig
+		- Benjamin K. Smith (BenCreating)
+		- MuffinElZangano
+		- Durrani
+		- Pierre Vigier (pvigier)
+		- Eliza Wyatt (ElizaWy)
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- https://opengameart.org/content/lpc-ladies
+		- https://opengameart.org/content/lpc-teen-unisex-base-clothes
+		- https://opengameart.org/content/lpc-jump-expanded
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://opengameart.org/content/lpc-be-seated
+		- https://gitlab.com/vagabondgame/lpc-characters
+		- https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+		- https://opengameart.org/content/lpc-jump-expanded
+
+head/heads/human/male/walk.png
+	- Note: original head by Redshrike, tweaks by BenCreating, modular version by bluecarrot16
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- Benjamin K. Smith (BenCreating)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-character-bases
+
+head/faces/male/neutral/walk.png
+	- Note: Original by Redshrike, Expressions by ElizaWy, mapped to all frames by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- JaidynReiman
+		- ElizaWy
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Head
+		- https://opengameart.org/content/ulpc-expanded-expressions
+
+hair/bedhead/adult/walk.png
+	- Licenses:
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- JaidynReiman
+		- Manuel Riecke (MrBeast)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-expanded-hair
+
+torso/clothes/shortsleeve/tshirt/teen/walk.png
+	- Note: original by ElizaWy; spellcast/thrust/shoot/hurt/male adapted from original by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+	- Authors:
+		- ElizaWy
+		- JaidynReiman
+		- Stephen Challener (Redshrike)
+		- Johannes Sjölund (wulax)
+	- Links:
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+		- https://opengameart.org/content/lpc-expanded-simple-shirts
+
+legs/pants/thin/walk.png
+	- Note: original male pants by wulax, edited for female by Joe White, recolors and edits to v3 base by bluecarrot16, teen legs by ElizaWy derived from base, climb/jump/run/sit/emotes/revised combat by JaidynReiman based on ElizaWy's LPC Revised
+	- Licenses:
+		- OGA-BY 3.0
+		- GPL 3.0
+		- CC-BY-SA 3.0
+	- Authors:
+		- bluecarrot16
+		- JaidynReiman
+		- ElizaWy
+		- Joe White
+		- Matthew Krohn (makrohn)
+		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
+	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-pants
+
+feet/shoes/basic/thin/walk.png
+	- Note: original by wulax, edited for v3 base by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+		- CC-BY-SA 3.0
+		- GPL 3.0
+	- Authors:
+		- JaidynReiman
+		- bluecarrot16
+		- Johannes Sjölund (wulax)
+	- Links:
+		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-expanded-socks-shoes
+
+
+################################################################
+# DECOR: BOOKCASES, GRANDFATHER CLOCK, PLANTERS, PAINTINGS, LAPTOP, CUP, CAT
+################################################################
+From these packs the app uses: from the Base Object Kit the bookcases (Storage/Cabinets.png), the
+grandfather clock (Furniture/Decorative Furniture.png), two planters (Decoration/Planters.png) and the
+paintings and photos (Decoration/Paintings.png); from The Office the laptop and the coffee cup; and
+the four cats. The credits files of the packs are copied in full.
+
+==== [LPC Revised] Base Object Kit ====
+Source: https://opengameart.org/content/lpc-revised-base-object-kit
+Licence: CC-BY-SA 3.0
+
+--- credits file from the pack: objectkit/Credits.txt ---
+Credits:
+
+Eliza Wyatt
+Lanea Zimmerman
+BlueCarrot16
+Hyptosis
+
+More detailed credits are listed in the subfolders!
+
+Updated files can be found here: https://github.com/ElizaWy/LPC
+I'm continuing to work on expanding the LPC set, and take requests/commissions at my Patreon: https://www.patreon.com/DeathsDarling
+
+--- credits file from the pack: objectkit/Objects/Decoration/Credits.txt ---
+* Crumpled Blankets by Lanea Zimmerman. Recolors by Eliza Wyatt.
+ * Clutter by Lanea Zimmerman, Hyptosis, and Eliza Wyatt. Recolors by Eliza Wyatt.
+ * Curtains by Lanea Zimmerman and BlueCarrot16. Recolors by Eliza Wyatt.
+ * Filth & Debris by Lanea Zimmerman. Recolors by Eliza Wyatt.
+ * Flowers by Lanea Zimmerman and Eliza Wyatt. Recolors by Eliza Wyatt.
+ * Pillows by Lanea Zimmerman and BlueCarrot16. Recolors by Eliza Wyatt.
+ * Planters by Lanea Zimmerman. Recolors by Eliza Wyatt.
+
+Paintings
+-----------
+* King's portrait by Lanea Zimmerman. Recolors by Eliza Wyatt.
+* Woman's small portrait by Lanea Zimmerman. Recolors by Eliza Wyatt.
+* Mountain landscape by Lanea Zimmerman. Recolors by Eliza Wyatt.
+* Queen's portrait by Eliza Wyatt.
+* Knight's portrait by Eliza Wyatt.
+* Tree by river by Eliza Wyatt.
+* Small white flowers by Eliza Wyatt.
+* Red boquet by Eliza Wyatt.
+* Sailboat at sunset by Eliza Wyatt.
+* Still life with fruit and pitcher by Eliza Wyatt.
+* 3-part abstract in red and violet by Eliza Wyatt.
+* Abstract in yellow and ocre by Eliza Wyatt.
+* Abstract in blue by Eliza Wyatt.
+* Starry docks abstract by Eliza Wyatt.
+* Beach landscape by Eliza Wyatt.
+* Arid farm landscape by Eliza Wyatt.
+* White flowers on parchment by Eliza Wyatt.
+
+
+Links:
+https://opengameart.org/content/lpc-arabic-elements
+https://opengameart.org/content/lpc-upholstery
+https://opengameart.org/content/lpc-interior-castle-tiles
+https://opengameart.org/content/lpc-dungeon-elements
+https://opengameart.org/content/mage-city-arcanos
+
+--- credits file from the pack: objectkit/Objects/Furniture/Credits.txt ---
+Bedding
+---------
+ * All headboards originally made by Lanea Zimmerman. Adjustments, resizing to different beds, and recolors by Eliza Wyatt.
+ * Mattresses by Eliza Wyatt, with some elements (children's pillow) by Lanea Zimmerman.
+ * Bed bases by Lanea Zimmerman and BlueCarrot16. Adjustments, resizes, and recolors by Eliza Wyatt.
+
+Seating
+---------
+ * Bar stool original by Lanea Zimmerman. Adjustments and recolors by Eliza Wyatt.
+ * Dining chairs by Lanea Zimmerman and BlueCarrot16. Adjustments and recolors by Eliza Wyatt.
+ * Sofa Chairs by Lanea Zimmerman and BlueCarrot16. Adjustments and recolors by Eliza Wyatt.
+ * Ottomans by Lanea Zimmerman and BlueCarrot16. Adjustments and recolors by Eliza Wyatt.
+ * Casual sofas by Lanea Zimmerman and BlueCarrot16. Side and back views by Eliza Wyatt. Adjustments and recolors by Eliza Wyatt.
+ * Formal sofas by Lanea Zimmerman and BlueCarrot16. Adjustments and recolors by Eliza Wyatt.
+ * Front-facing throne by Lanea Zimmerman. Side and back views by Eliza Wyatt. Recolors by Eliza Wyatt.
+
+Misc
+---------
+ * Cauldron by Lanea Zimmerman. Adjustments and recolors by Eliza Wyatt.
+ * Plumbing by Lanea Zimmerman. Adjustments and recolors by Eliza Wyatt.
+ * Tables by Lanea Zimmerman. Adjustments and recolors by Eliza Wyatt.
+ * Countertops by Lanea Zimmerman. Adjustments and recolors by Eliza Wyatt.
+ * Decorative furniture by Lanea Zimmerman and BlueCarrot16. Adjustments and recolors by Eliza Wyatt.
+
+
+
+Links:
+https://opengameart.org/content/lpc-upholstery
+https://opengameart.org/content/lpc-interior-castle-tiles
+https://opengameart.org/content/lpc-dungeon-elements
+
+--- credits file from the pack: objectkit/Objects/Lighting & Fire/Credits.txt ---
+Animated campfire by Lanea Zimmerman. Recolors by Eliza Wyatt.
+
+Lighting by Lanea Zimmerman. Adjustments and recolors by Eliza Wyatt.
+
+--- credits file from the pack: objectkit/Objects/Storage/Credits.txt ---
+Base barrels, buckets, cabinets, and chests by Lanea Zimmerman.
+Variants and recolors by Eliza Wyatt.
+
+--- credits file from the pack: objectkit/_Palette/Credits.txt ---
+Liberated Palette created by Eliza Wyatt.
+
+==== [LPC Revised] The Office ====
+Source: https://opengameart.org/content/lpc-revised-the-office
+Licence: CC-BY-SA 3.0 / OGA-BY 3.0
+
+--- credits file from the pack: office/Credits.txt ---
+License: OGA-by 3.0 (CC-by-3.0 with DRM waiver)
+Credit: Eliza Wyatt and Lanea Zimmerman (Sharm)
+Link: https://github.com/ElizaWy/LPC
+------------------------------
+
+
+Bins
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Card Table
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Coffee Cup
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Coffee Maker
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Copy Machine & Animated Copy Light
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Desk, Ornate
+Artists: Eliza Wyatt, Lanea Zimmerman
+License: OGA-by 3.0 (DRM waived by Lanea Zimmerman)
+Details: Made by Eliza, with pieces of Lanea Zimmerman's cupboards and countertops.
+
+
+Laptop
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Mailboxes
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Office Portraits
+Artist: Eliza Wyatt, Lanea Zimmerman
+License: OGA-by 3.0 (DRM waived by Lanea Zimmerman)
+Details: Frames by Eliza Wyatt, man's portrait by Eliza Wyatt, woman's portrait by Lanea Zimmerman.
+
+
+Rotary Phones
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Shopping Cart
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Sink
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+TV, Widescreen
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+
+Water Cooler
+Artist: Eliza Wyatt
+License: OGA-by 3.0
+
+==== [LPC] Cats and Dogs ====
+Source: https://opengameart.org/content/lpc-cats-and-dogs
+Author: bluecarrot16
+Licence: CC-BY 3.0 / CC-BY-SA 3.0 / GPL 2.0 / GPL 3.0 / OGA-BY 3.0
+Used: the four cats, and four more coats repainted from the white one (see CHANGES MADE).
+
+
+################################################################
+# THE LITTLE PLANE
+################################################################
+
+==== Airplane Variations ====
+Source: https://opengameart.org/content/airplane-variations
+Author: zwonky
+Licence: CC0 1.0 (attribution notice on the page: "None")
+Used: the small propeller plane in its four colours (airplanes_2.png); it sometimes crosses the window
+towing a banner with kind words.
