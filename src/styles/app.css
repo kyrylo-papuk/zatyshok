@@ -1494,3 +1494,218 @@ input[type='range']::-moz-range-thumb {
   border-color: var(--ink);
   box-shadow: 0 0 0 2px var(--amber);
 }
+
+/* ---------------------------------------------------------------- the cinema screen (ui/Tv.tsx) */
+/* name tags of people standing in front of the screen stay over it */
+.room .overlay {
+  z-index: 3;
+}
+/* the screen stands where the window is: 216…744 across and 42…252 down a 960 × 480 room */
+.tv {
+  position: absolute;
+  left: 22.5%;
+  top: 8.75%;
+  width: 55%;
+  height: 43.75%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  container-type: inline-size;
+  font-family: var(--body);
+}
+.tv.has-video {
+  background: #000;
+}
+.tv.is-big {
+  position: fixed;
+  z-index: 5;
+  background: #000;
+}
+.tv-screen {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+/* the remote stands under the video, not over it */
+.tv-bar {
+  position: static !important;
+  flex: none;
+  align-self: stretch;
+}
+/* with a video on, the note over the room would cover its top; the way home stays in the top bar */
+.room-wrap:has(.tv.has-video) .banner,
+.room-wrap:has(.tv.is-big) .banner,
+.room-wrap:has(.tv.is-big) .photo-fab {
+  display: none;
+}
+.tv-screen iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* the remote under the video is the app's own, so that every press reaches everybody */
+  pointer-events: none;
+}
+.tv-idle,
+.tv-form,
+.tv-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  color: var(--paper);
+  background: rgba(21, 16, 29, 0.86);
+}
+.tv-idle {
+  top: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  text-align: center;
+  background: rgba(21, 16, 29, 0.55);
+}
+.tv-idle p {
+  max-width: 34em;
+  margin: 0;
+  font-weight: 700;
+  text-shadow: 0 1px 0 #15101d;
+}
+.tv-apps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.tv-form {
+  flex-wrap: wrap;
+}
+.tv-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+}
+.tv-bad,
+.tv-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffd0d0;
+}
+.tv-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+  background: #15101d;
+}
+.tv-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 3px 8px;
+  font: 700 14px/1 var(--body);
+  color: var(--ink);
+  background: var(--paper2);
+  border: 3px solid var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tv-btn:hover {
+  background: var(--paper);
+}
+.tv-btn.is-main {
+  background: var(--amber);
+}
+.tv-btn[aria-pressed='true'] {
+  background: var(--green);
+}
+.tv-seek {
+  flex: 1;
+  min-width: 40px;
+  accent-color: var(--amber);
+}
+.tv-time {
+  flex: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tv-chip {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font: 700 14px/1.2 var(--body);
+  color: var(--ink);
+  background: var(--amber);
+  border: 3px solid var(--ink);
+  cursor: pointer;
+}
+/* a narrow screen (a phone, a small window): the remote keeps only what is needed most */
+@container (max-width: 460px) {
+  .tv-skip,
+  .tv-time {
+    display: none;
+  }
+  .tv-bar {
+    gap: 4px;
+    padding: 6px 4px;
+  }
+  .tv-idle p {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+}
+/* other people's pointers */
+.cur-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.cur {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+  /* glides from one reported spot to the next */
+  transition: left 80ms linear, top 80ms linear;
+}
+.cur span {
+  margin: 12px 0 0 -2px;
+  padding: 2px 5px;
+  font: 700 11px/1.2 var(--body);
+  color: #1c1420;
+  white-space: nowrap;
+  background: var(--c);
+  border-radius: 2px;
+}

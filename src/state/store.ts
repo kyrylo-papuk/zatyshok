@@ -160,6 +160,8 @@ interface AppState {
   kindness: boolean;
   /** The own cat café as its owner last arranged it; null is the standard one. */
   cafe: RoomState | null;
+  /** The own cinema, the same way. */
+  cinema: RoomState | null;
   /** Chat as it was at first: links, phone numbers and swear words are hidden on this device (off by default). */
   chatSafe: boolean;
   /** Keep the screen on while a focus timer runs or the room is open to friends. */
@@ -168,12 +170,16 @@ interface AppState {
   voiceLink: string;
   /** A Discord webhook of the student's own server, to post the invitation there; kept on this device only. */
   discordHook: string;
+  /** The school diary the student uses (an id from content/diaries.ts); '' is none chosen. */
+  diary: string;
 
-  setCafe(room: RoomState | null): void;
+  /** Keep the own café or cinema as it was arranged; null brings the standard one back. */
+  setPlaceRoom(place: Place, room: RoomState | null): void;
   setChatSafe(on: boolean): void;
   setKeepAwake(on: boolean): void;
   setVoiceLink(link: string): void;
   setDiscordHook(url: string): void;
+  setDiary(id: string): void;
   /** Add several lessons at once (from a calendar file); those already in the schedule are left out. Returns how many were added. */
   addLessons(list: Omit<Lesson, 'id'>[]): number;
   setLang(lang: Lang): void;
@@ -241,10 +247,12 @@ const initial = () => ({
   autoLife: true,
   kindness: true,
   cafe: null as RoomState | null,
+  cinema: null as RoomState | null,
   chatSafe: false,
   keepAwake: true,
   voiceLink: '',
   discordHook: '',
+  diary: '',
 });
 
 function addFocus(stats: Record<string, DayStat>, minutes: number, session: boolean): Record<string, DayStat> {
@@ -276,11 +284,12 @@ export const useApp = create<AppState>()(
       setLightMode: (lightMode) => set({ lightMode }),
       setAutoLife: (autoLife) => set({ autoLife }),
       setKindness: (kindness) => set({ kindness }),
-      setCafe: (cafe) => set({ cafe }),
+      setPlaceRoom: (place, room) => set({ [place]: room }),
       setChatSafe: (chatSafe) => set({ chatSafe }),
       setKeepAwake: (keepAwake) => set({ keepAwake }),
       setVoiceLink: (voiceLink) => set({ voiceLink }),
       setDiscordHook: (discordHook) => set({ discordHook }),
+      setDiary: (diary) => set({ diary }),
       addLessons: (list) => {
         const have = new Set(get().lessons.map((l) => `${l.day}|${l.start}|${l.title.toLowerCase()}`));
         const fresh = list.filter((l) => {
@@ -403,7 +412,9 @@ interface LiveState {
   clubShared: string[];
   /** Friend code → how that friend describes themselves while online. */
   friendsOnline: Record<string, ClubMember>;
-  friendsTab: 'friends' | 'room' | 'cafe' | 'clubs';
+  friendsTab: 'friends' | 'room' | Place | 'clubs';
+  /** What is on the big screen of the cinema one is in; null when nothing was ever put on. */
+  tv: TvState | null;
   /** The own avatar is out at a meeting place (it opened the café for friends); null at home. */
   place: Place | null;
 
@@ -414,6 +425,20 @@ interface LiveState {
   /** Change the file of a chat message (its progress, its address once it has arrived). */
   patchFile(id: string, patch: Partial<ChatFile>): void;
   setChatOpen(open: boolean): void;
+}
+
+/** The video on the cinema screen, the same for everybody there. */
+export interface TvState {
+  /** YouTube video id; '' is an empty screen. */
+  v: string;
+  playing: boolean;
+  /** Seconds into the video at the moment `at` (this device's clock, ms). */
+  t: number;
+  at: number;
+  /** Counts the changes: the higher one wins. */
+  n: number;
+  /** Who changed it last. */
+  by: string;
 }
 
 /** Files of messages that are gone no longer take up memory. */
@@ -438,6 +463,7 @@ export const useLive = create<LiveState>()((set, get) => ({
   clubShared: [],
   friendsOnline: {},
   friendsTab: 'friends',
+  tv: null,
   place: null,
 
   openPanel: (panel) => set({ panel }),

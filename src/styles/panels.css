@@ -374,3 +374,42 @@
   line-height: 1.4;
   cursor: pointer;
 }
+
+/* Google cards: a profile picture, a homework line, a class with its classmates */
+.g-pic {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: var(--paper2);
+  border: 2px solid var(--line);
+  object-fit: cover;
+  vertical-align: middle;
+}
+.g-off {
+  margin: 0;
+}
+.g-work {
+  margin-top: 10px;
+}
+.g-task,
+.g-class {
+  padding: 6px 0;
+  border-bottom: 2px dashed var(--line);
+  overflow-wrap: anywhere;
+}
+.g-class:last-child,
+.g-task:last-child {
+  border-bottom: 0;
+}
+.g-mates {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.g-mate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

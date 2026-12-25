@@ -1,5 +1,5 @@
 import { ATLAS, loadChar, loadImage, loadSheets, sheetsReady, spriteCanvas } from './atlas';
-import { CATALOG, FLOOR_Y, FUR, ROOM_H, ROOM_W, ROWS, SILL, U, WALK, WIN, canTurn, fabricOf, gridOf, hasSwitch, newId, petName, sizeOf, spriteOf, woodOf, type ItemDef } from './catalog';
+import { BACKLESS, CATALOG, FLOOR_Y, FUR, ROOM_H, ROOM_W, ROWS, SILL, U, WALK, WIN, canTurn, fabricOf, gridOf, hasSwitch, newId, petName, sizeOf, spriteOf, woodOf, type ItemDef } from './catalog';
 import { getLang } from '../i18n';
 import { LINES, pickOne } from './lines';
 import { css, hexRGB, lerp, mixRGB, type RGB } from './palette';
@@ -13,7 +13,7 @@ type ViewPics = Partial<Record<ViewPart | 'dark-sky' | 'dark-land', CanvasImageS
 
 /** Room units per pixel of the character and cat sheets. */
 const C = 2;
-const WALK_SPEED = 150; // units per second
+const WALK_SPEED = 150; // units per second, at full pace
 const ROW: Record<Dir, number> = { N: 0, W: 1, S: 2, E: 3 };
 /** How long the avatar keeps at each of its own activities once there, in seconds: least and most. */
 /** A bubble that holds nothing but an emoji (a quick reaction) is shown bigger. */
@@ -273,6 +273,8 @@ export class RoomEngine {
   /** Multiplies how long it keeps at each of its own activities (tests shorten it). */
   stayFactor = 1;
   /** this.time of the last key or pointer press anywhere on the page. */
+  /** How fast the own avatar is walking right now. */
+  private pace = 0;
   private lastTouch = -1e9;
   /** this.time when the student last moved the avatar, sat it down or got it up. */
   private lastCommand = -1e9;
@@ -1164,7 +1166,8 @@ export class RoomEngine {
     const at = (sx: number) => item.x + (item.flip ? s.w - sx : sx) * s.k;
     if (def.seat) {
       const face = def.seat.face;
-      const dir: Dir = face === 'front' ? 'S' : (face === 'left') !== !!item.flip ? 'W' : 'E';
+      const turned = this.room.place === 'cinema' && BACKLESS.has(item.kind);
+      const dir: Dir = face === 'front' ? (turned ? 'N' : 'S') : (face === 'left') !== !!item.flip ? 'W' : 'E';
       return { x: Math.round(at(def.seat.slots[idx])), y: item.y + (def.seat.dy ?? 0) * s.k, dir };
     }
     if (def.bed?.face === 'front') return { x: Math.round(at(def.bed.slots[idx])), y: item.y, dir: 'S' };
@@ -1455,7 +1458,7 @@ export class RoomEngine {
         if (n.pose !== 'stand' && n.pose !== 'walk') this.standUp();
         else if (!this.target) {
           n.pose = 'floorsit';
-          n.dir = 'S';
+          n.dir = this.room.place === 'cinema' ? 'N' : 'S';
           this.resolveStatus();
           this.emitSelf(true);
         }
@@ -1547,7 +1550,9 @@ export class RoomEngine {
       const dx = this.target.x - n.x;
       const dy = this.target.y - n.y;
       const dist = Math.hypot(dx, dy);
-      const step = WALK_SPEED * dt;
+      // it sets off gently and slows down over the last steps
+      this.pace = Math.min(WALK_SPEED, 45 + dist * 5, this.pace + 900 * dt);
+      const step = this.pace * dt;
       n.pose = 'walk';
       if (Math.abs(dx) >= Math.abs(dy) * 0.7) n.dir = dx > 0 ? 'E' : 'W';
       else if (dist > 0.01) n.dir = dy > 0 ? 'S' : 'N';
@@ -1570,6 +1575,7 @@ export class RoomEngine {
       this.self.walkT += dt;
       this.emitSelf();
     } else {
+      this.pace = 0;
       this.self.rx = n.x;
       this.self.ry = n.y;
       this.self.moving = false;
@@ -1584,13 +1590,19 @@ export class RoomEngine {
         a.rx = a.net.x;
         a.ry = a.net.y;
         a.moving = false;
-      } else if (dist > 1) {
-        const step = Math.min(dist, WALK_SPEED * 1.15 * dt);
+      } else if (dist > 0.5) {
+        // while they walk, stay about 30 units (0.2 s) behind the last word from them: slower when close to it,
+        // faster when far, so a late message slows the walk instead of stopping it; once they stand, ease into the spot
+        const pace = a.net.pose === 'walk' ? WALK_SPEED * clamp(0.25 + dist / 40, 0.25, 1.7) : Math.min(WALK_SPEED * 1.15, 45 + dist * 6);
+        const step = Math.min(dist, pace * dt);
         a.rx += (dx / dist) * step;
         a.ry += (dy / dist) * step;
         a.moving = true;
         a.walkT += dt;
-      } else a.moving = false;
+      } else {
+        a.moving = a.net.pose === 'walk';
+        if (a.moving) a.walkT += dt;
+      }
     }
     this.updatePets(dt);
     this.autoTick();
@@ -1751,7 +1763,8 @@ export class RoomEngine {
   private draw() {
     const ctx = this.ctx;
     const r = this.room;
-    const hour = hourFor(this.lightMode);
+    // the lights are low in the cinema, whatever the hour
+    const hour = hourFor(r.place === 'cinema' ? 'evening' : this.lightMode);
     // under a grey sky the room is a little dimmer and cooler, so the lamps glow warmer
     const clearAmbient = keyed(AMBIENT, hour, mixRGB);
     const ambient = mixRGB(clearAmbient, [clearAmbient[0] * 0.8, clearAmbient[1] * 0.83, clearAmbient[2] * 0.9], this.overcast());

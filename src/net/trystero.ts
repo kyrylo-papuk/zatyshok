@@ -1,6 +1,6 @@
 import type { AvatarNet, RoomState } from '../game/types';
 import { MAX_FILE, sanitizeNet, type FileMeta } from './safety';
-import type { CloseReason, SessionFactory } from './session';
+import type { CloseReason, ExtraKind, SessionFactory } from './session';
 
 /**
  * Real visits: browsers connect to each other directly (WebRTC). Public Nostr relays are used only
@@ -10,8 +10,17 @@ import type { CloseReason, SessionFactory } from './session';
  * remove people, and the code they share ("name~key") lets guests check that it really is them.
  */
 const APP_ID = 'zatyshok-cozy-study-room-v1';
-export const MAX_PEOPLE = 6;
+export const MAX_PEOPLE = 12;
 const SEND_EVERY = 140;
+
+/**
+ * A TURN relay for people whose networks do not let two browsers reach each other directly (mobile internet,
+ * strict school or home routers). None by default: the site owner sets VITE_TURN_URLS (comma-separated),
+ * VITE_TURN_USER and VITE_TURN_PASS at build time, see ARCHITECTURE.md. What passes through a relay stays
+ * encrypted between the two browsers.
+ */
+const turnUrls = String(import.meta.env.VITE_TURN_URLS ?? '').split(',').map((s) => s.trim()).filter((s) => /^turns?:/.test(s));
+export const TURN = turnUrls.length ? { turnConfig: [{ urls: turnUrls, username: String(import.meta.env.VITE_TURN_USER ?? ''), credential: String(import.meta.env.VITE_TURN_PASS ?? '') }] } : {};
 
 export const createTrysteroSession: SessionFactory = (role, code, ev) => {
   const peers: Record<string, AvatarNet> = {};
@@ -25,6 +34,7 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
   let writeLayout: (() => void) | null = null;
   let sendChat: ((text: string) => void) | null = null;
   let sendFile: ((data: ArrayBuffer, meta: FileMeta, onProgress?: (progress: number) => void) => Promise<void>) | null = null;
+  let sendExtra: ((kind: ExtraKind, data: string) => void) | null = null;
   let ban: ((id: string) => void) | null = null;
   let timer = 0;
   let lastSent = 0;
@@ -47,7 +57,7 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
   void (async () => {
     const { joinRoom, roles } = await import('trystero');
     if (done) return;
-    const room = joinRoom({ appId: APP_ID, maxUsers: MAX_PEOPLE, identity: 'local', use: [roles(role === 'host' ? { selfAsAdmin: true } : undefined)] }, code);
+    const room = joinRoom({ appId: APP_ID, maxUsers: MAX_PEOPLE, identity: 'local', ...TURN, use: [roles(role === 'host' ? { selfAsAdmin: true } : undefined)] }, code);
     leaveRoom = () => void room.leave().catch(() => undefined);
     if (done) return leaveRoom();
 
@@ -101,6 +111,9 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
       ev.peers({ ...peers }, hostId);
     });
     chat.onMessage((data, ctx) => ev.chat(ctx.userId, data));
+    const extras = { tv: room.makeAction<string>('tv'), cur: room.makeAction<string>('cur') };
+    for (const k of ['tv', 'cur'] as const) extras[k].onMessage((data, ctx) => ev.extra(k, ctx.userId, data));
+    sendExtra = (k, data) => void extras[k].send(data).catch(() => undefined);
     room.onPeerJoin((ctx) => sendSelf?.(ctx.peerId), { replay: true });
     room.onPeerLeave((ctx) => {
       // the same person may still be here from another tab
@@ -170,6 +183,7 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
     },
     sendChat: (text) => sendChat?.(text),
     sendFile: (data, meta, onProgress) => (sendFile ? sendFile(data, meta, onProgress) : Promise.reject(new Error('not connected yet'))),
+    sendExtra: (k, d) => sendExtra?.(k, d),
     kick: (id) => ban?.(id),
     leave: () => end(null),
   };

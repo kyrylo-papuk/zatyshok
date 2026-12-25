@@ -230,7 +230,7 @@ check('…its cats', await until(async () => (await probe(b, 'Object.keys(e.pets
 check('…is welcomed', await toasted('B', /Ласкаво просимо в котокафе! Тут Аня/));
 check('…the banner says where he is', await until(async () => (await b.locator('.banner').innerText()).includes('котокафе')));
 check('…and they see each other', await until(async () => (await b.locator('.who .who-nick').allTextContents()).includes('Аня') && (await a.locator('.who .who-nick').allTextContents()).includes('Богдан')));
-check('Anya hears he came in', await until(async () => (await live(a, 'live.chat.map((m) => m.text).join("|")')).includes('Богдан заходить у котокафе')));
+check('Anya hears he came in', await until(async () => (await live(a, 'live.chat.map((m) => m.text).join("|")')).includes('Богдан заходить в котокафе')));
 check('…and her café tab counts two', await (async () => {
   await openFriends(a, 'Котокафе');
   return until(async () => (await a.locator('.side').innerText()).includes('Зараз у котокафе: 2'));

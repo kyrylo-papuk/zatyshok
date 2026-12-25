@@ -261,13 +261,14 @@ function heart(ctx: Ctx, x: number, y: number, s: number, fill: string) {
 }
 
 const PLACE_TEXT = {
-  uk: { sign: 'КОТОКАФЕ', menu: ['МЕНЮ', 'какао', 'чай', 'обійми'] },
-  en: { sign: 'CAT CAFE', menu: ['MENU', 'cocoa', 'tea', 'hugs'] },
+  uk: { sign: 'КОТОКАФЕ', cinema: 'КІНОЗАЛ', menu: ['МЕНЮ', 'какао', 'чай', 'обійми'] },
+  en: { sign: 'CAT CAFE', cinema: 'CINEMA', menu: ['MENU', 'cocoa', 'tea', 'hugs'] },
 };
 
-/** What belongs to a meeting place itself: for the café, its sign with cat ears and a chalk menu. */
+/** What belongs to a meeting place itself: the café's sign with cat ears and a chalk menu, the cinema's sign in a row of bulbs. */
 export function paintPlace(ctx: Ctx, room: RoomState, lang: 'uk' | 'en') {
-  if (room.place !== 'cafe') return;
+  if (!room.place) return;
+  const cafe = room.place === 'cafe';
   const t = PLACE_TEXT[lang];
   const font = pixelFontReady();
   // the sign: a wooden board with two cat ears, the name in cream letters (2 units a letter pixel)
@@ -275,7 +276,7 @@ export function paintPlace(ctx: Ctx, room: RoomState, lang: 'uk' | 'en') {
   const sx1 = 63;
   const sy0 = 18;
   const sy1 = 29;
-  for (const ex of [sx0 + 4, sx1 - 9]) {
+  for (const ex of cafe ? [sx0 + 4, sx1 - 9] : []) {
     R(ctx, ex + 2, sy0 - 4, ex + 3, sy0 - 3, INK);
     R(ctx, ex + 1, sy0 - 3, ex + 4, sy0 - 2, INK);
     R(ctx, ex + 2, sy0 - 3, ex + 3, sy0 - 2, '#e8a0ac');
@@ -288,10 +289,18 @@ export function paintPlace(ctx: Ctx, room: RoomState, lang: 'uk' | 'en') {
   R(ctx, sx0, sy1 - 1, sx1, sy1, '#6f4630');
   ctx.imageSmoothingEnabled = false;
   if (font) {
-    const txt = pixelText([t.sign], '#fff1d6');
+    const txt = pixelText([cafe ? t.sign : t.cinema], '#fff1d6');
     const tw = txt.width * 2;
     const th = txt.height * 2;
     ctx.drawImage(txt, Math.round(((sx0 + sx1) * U) / 2 - tw / 2), Math.round(((sy0 + sy1) * U) / 2 - th / 2), tw, th);
+  }
+  if (!cafe) {
+    // the cinema: warm bulbs along the top and the bottom of the sign
+    for (let x = sx0 + 2; x < sx1 - 1; x += 5) for (const y of [sy0 - 3, sy1 + 1]) {
+      R(ctx, x, y, x + 2, y + 2, INK);
+      R(ctx, x, y, x + 1, y + 1, '#ffd98a');
+    }
+    return;
   }
   // the menu: a chalkboard in a wooden frame, high enough for the coffee machine on the counter below
   const mx0 = 10;

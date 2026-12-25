@@ -3,7 +3,9 @@ import { player } from '../audio/player';
 import { fmtClock, tickTimer } from '../game/controller';
 import { tickLife } from '../game/life';
 import { useLang, useTr } from '../i18n';
-import { goCafe, leaveCafe, leaveRoom, parseCode, visit } from '../net';
+import { PLACES } from '../game/places';
+import { PLACE_IDS } from '../game/types';
+import { goPlace, leavePlace, leaveRoom, parseCode, visit } from '../net';
 import { startSocial } from '../net/social';
 import { dayKey, lessonNow, safeUrl, useApp, useLive, type PanelId } from '../state/store';
 import { Chat, VoiceButton } from './Chat';
@@ -36,11 +38,9 @@ const L = {
     settings: 'Налаштування',
     visiting: (n: string) => `Ти в гостях у ${n}`,
     visitingSomeone: 'Ти в гостях',
-    cafeHost: (n: number) => (n ? `Ти в котокафе · друзів тут: ${n}` : 'Ти в котокафе · друзі бачать, що ти тут, і можуть прийти'),
-    cafeGuest: (n: string) => `Ти в котокафе · тут ${n}`,
-    cafe: 'Котокафе',
-    dockCafe: 'Кафе',
-    cafeTitle: 'Піти в котокафе — місце, де можна зустрітися з друзями',
+    placeHost: (at: string, n: number) => (n ? `Ти ${at} · друзів тут: ${n}` : `Ти ${at} · друзі бачать, що ти тут, і можуть прийти`),
+    placeGuest: (at: string, n: string) => `Ти ${at} · тут ${n}`,
+    dockPlace: { cafe: 'Кафе', cinema: 'Зал' },
     goHome: 'Додому',
     connecting: 'Заходимо в кімнату…',
     connectingNote: 'Зʼєднуємо твій браузер із браузером друга. Зазвичай це кілька секунд. Господар кімнати має бути в мережі.',
@@ -63,11 +63,9 @@ const L = {
     settings: 'Settings',
     visiting: (n: string) => `You are visiting ${n}`,
     visitingSomeone: 'You are visiting',
-    cafeHost: (n: number) => (n ? `You are at the cat café · friends here: ${n}` : 'You are at the cat café · your friends see you are here and can come'),
-    cafeGuest: (n: string) => `You are at the cat café · ${n} is here`,
-    cafe: 'Cat café',
-    dockCafe: 'Café',
-    cafeTitle: 'Go to the cat café — a place to meet your friends',
+    placeHost: (at: string, n: number) => (n ? `You are ${at} · friends here: ${n}` : `You are ${at} · your friends see you are here and can come`),
+    placeGuest: (at: string, n: string) => `You are ${at} · ${n} is here`,
+    dockPlace: { cafe: 'Café', cinema: 'Cinema' },
     goHome: 'Go home',
     connecting: 'Entering the room…',
     connectingNote: 'Connecting your browser to your friend’s browser. It usually takes a few seconds. The room owner has to be online.',
@@ -157,7 +155,7 @@ function FocusLabel({ fallback }: { fallback: string }) {
 }
 
 function Dock({ visiting }: { visiting: boolean }) {
-  const away = useLive((s) => !!s.place);
+  const away = useLive((s) => s.place);
   const t = useTr(L);
   const panel = useLive((s) => s.panel);
   const guests = useLive((s) => Object.keys(s.peers).length);
@@ -178,7 +176,7 @@ function Dock({ visiting }: { visiting: boolean }) {
           onClick={() => useLive.getState().togglePanel(d.id)}
         >
           <Icon name={d.icon} />
-          <span>{d.id === 'focus' && timer ? <FocusLabel fallback={t.dock.focus} /> : d.id === 'edit' && away ? t.dockCafe : t.dock[d.id]}</span>
+          <span>{d.id === 'focus' && timer ? <FocusLabel fallback={t.dock.focus} /> : d.id === 'edit' && away ? t.dockPlace[away] : t.dock[d.id]}</span>
           {d.id === 'friends' && guests > 0 && <span className="dock-badge">{guests + 1}</span>}
         </button>
       ))}
@@ -217,11 +215,13 @@ export function App() {
   const net = useLive((s) => s.net);
   const hostNick = useLive((s) => (s.hostId ? s.peers[s.hostId]?.nick : undefined));
   const hasGuestRoom = useLive((s) => !!s.guestRoom);
-  const guestCafe = useLive((s) => s.guestRoom?.place === 'cafe');
+  const guestPlace = useLive((s) => s.guestRoom?.place ?? null);
   const place = useLive((s) => s.place);
   const guests = useLive((s) => Object.keys(s.peers).length);
   const visiting = net.role === 'guest';
-  const inCafe = place === 'cafe' || (visiting && guestCafe);
+  /** The meeting place one is in, as its owner or as a guest. */
+  const where = place ?? (visiting ? guestPlace : null);
+  const P = where ? PLACES[where][lang] : null;
 
   // one heartbeat for the timer, the tab title and lesson reminders
   useEffect(() => {
@@ -300,14 +300,16 @@ export function App() {
           <Clock />
           <LessonChip />
         </div>
-        {inCafe ? (
-          <button type="button" className="top-btn is-place" onClick={place ? leaveCafe : leaveRoom} title={t.goHome}>
+        {where ? (
+          <button type="button" className="top-btn is-place" onClick={place ? leavePlace : leaveRoom} title={t.goHome}>
             <Icon name="home" size={20} /> <span className="top-btn-label">{t.goHome}</span>
           </button>
         ) : (
-          <button type="button" className="top-btn is-place" onClick={goCafe} title={t.cafeTitle}>
-            <Icon name="coffee" size={20} /> <span className="top-btn-label">{t.cafe}</span>
-          </button>
+          PLACE_IDS.map((p) => (
+            <button type="button" key={p} className={cx('top-btn', p === 'cafe' ? 'is-place' : 'is-' + p)} onClick={() => goPlace(p)} title={PLACES[p][lang].title}>
+              <Icon name={PLACES[p].icon} size={20} /> <span className="top-btn-label">{PLACES[p][lang].name}</span>
+            </button>
+          ))
         )}
         <button type="button" className="top-btn" onClick={() => useApp.getState().setLang(lang === 'uk' ? 'en' : 'uk')} aria-label="Language">
           {t.lang}
@@ -329,10 +331,10 @@ export function App() {
           )}
           {((visiting && !waiting) || place) && (
             <div className="banner">
-              <Icon name={inCafe ? 'coffee' : 'door'} />
-              <span>{place ? t.cafeHost(guests) : inCafe ? (hostNick ? t.cafeGuest(hostNick) : t.cafe) : hostNick ? t.visiting(hostNick) : t.visitingSomeone}</span>
+              <Icon name={where ? PLACES[where].icon : 'door'} />
+              <span>{P ? (place ? t.placeHost(P.at, guests) : hostNick ? t.placeGuest(P.at, hostNick) : P.name) : hostNick ? t.visiting(hostNick) : t.visitingSomeone}</span>
               <VoiceButton />
-              <Btn small kind="primary" icon="home" onClick={place ? leaveCafe : leaveRoom}>
+              <Btn small kind="primary" icon="home" onClick={place ? leavePlace : leaveRoom}>
                 {t.goHome}
               </Btn>
             </div>

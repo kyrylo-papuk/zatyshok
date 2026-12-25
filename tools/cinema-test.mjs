@@ -1,0 +1,319 @@
+// The cinema, end to end (?net=local: same-browser channel; YouTube's frame is replaced by a stand-in that
+// speaks the same messages, so nothing leaves the computer).
+//   node tools/cinema-test.mjs [--url=http://localhost:5173/] [--phone]
+// Anya opens the cinema, Bohdan comes by her invite; she puts on a video, he pauses it, she seeks, he plays;
+// he leaves and comes back in the middle; they see each other's pointers; a video the browser will not start
+// with sound starts silent; the screen fills the room and shrinks; the video is switched off; she goes home.
+import { chromium } from 'playwright-core';
+
+const base = (process.argv.find((a) => a.startsWith('--url=')) ?? '--url=http://localhost:5173/').slice(6);
+const phone = process.argv.includes('--phone');
+const run = Date.now();
+const q = (p) => `?net=local&profile=cin-${p}-${run}`;
+const seed = (p, nick, avatar) => [`zatyshok:v1:cin-${p}-${run}`, JSON.stringify({ state: { profile: { nick, avatar, age: 'teen', onboarded: true, interests: [] }, lightMode: 'day', lang: 'uk', autoLife: false, kindness: false }, version: 3 })];
+const results = [];
+const check = (name, ok, extra = '') => {
+  results.push(!!ok);
+  console.log(ok ? '  ok  ' : '  FAIL', name, extra === '' ? '' : ' — ' + extra);
+};
+const until = async (fn, ms = 6000) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await fn()) return true;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  return false;
+};
+
+// what stands in for YouTube's frame: it keeps time, obeys play / pause / seek / mute and reports like the real one
+const PLAYER = `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#234"><script>
+const q = new URLSearchParams(location.search);
+const blocked = location.pathname.includes('BLOCKED');
+let t = Number(q.get('start') || 0), state = q.get('autoplay') === '1' && !blocked ? 1 : 5, muted = false, last = Date.now(), listening = false;
+const log = [];
+const info = () => ({ currentTime: t, playerState: state, duration: 600, muted });
+const send = (event, i) => parent.postMessage(JSON.stringify({ event, info: i, id: 1 }), '*');
+setInterval(() => { const now = Date.now(); if (state === 1) t += (now - last) / 1000; last = now; if (listening) send('infoDelivery', info()); }, 200);
+addEventListener('message', (e) => {
+  let d; try { d = JSON.parse(e.data); } catch { return; }
+  if (d.event === 'listening') { if (!listening) { listening = true; send('initialDelivery', info()); send('onReady', null); } return; }
+  if (d.event !== 'command') return;
+  log.push(d.func);
+  if (d.func === 'playVideo' && (!blocked || muted)) state = 1;
+  if (d.func === 'pauseVideo') state = 2;
+  if (d.func === 'seekTo') t = d.args[0];
+  if (d.func === 'mute') muted = true;
+  if (d.func === 'unMute') muted = false;
+});
+window.__player = () => ({ t, state, muted, log, q: location.search });
+</script>`;
+
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const ctx = await browser.newContext({
+  viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 860 },
+  ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
+  locale: 'uk-UA',
+});
+const errors = [];
+const outside = [];
+const toasts = { A: [], B: [] };
+const pages = {};
+await ctx.route('https://www.youtube-nocookie.com/embed/**', (r) => r.fulfill({ contentType: 'text/html', body: PLAYER }));
+for (const [tag, p, nick, avatar] of [
+  ['A', 'a', 'Аня', 'mia'],
+  ['B', 'b', 'Богдан', 'dan'],
+]) {
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => (errors.push(e.message), console.log(`[${tag} pageerror]`, e.message)));
+  page.on('console', (m) => m.type() === 'error' && !/favicon|ERR_|WebSocket/.test(m.text()) && (errors.push(m.text()), console.log(`[${tag} error]`, m.text().slice(0, 200))));
+  page.on('request', (r) => !r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:') && outside.push({ tag, url: r.url(), at: Date.now() }));
+  page.on('dialog', (d) => d.accept());
+  await page.addInitScript(([k, v]) => !localStorage.getItem(k) && localStorage.setItem(k, v), seed(p, nick, avatar));
+  await page.exposeFunction('__toast', (text) => toasts[tag].push(text));
+  await page.addInitScript(() => {
+    const hook = () => {
+      const s = window.__stores;
+      if (!s) return setTimeout(hook, 50);
+      s.live.subscribe((n, o) => n.toast && n.toast !== o.toast && window.__toast(n.toast.text));
+    };
+    hook();
+  });
+  pages[tag] = page;
+}
+const { A: a, B: b } = pages;
+const live = (p, f) =>
+  p.evaluate((src) => {
+    const { app, live } = window.__stores;
+    return new Function('live', 'app', `return (${src})`)(live.getState(), app.getState());
+  }, f);
+const probe = (p, f) => p.evaluate((src) => new Function('e', `return (${src})`)(window.__game.engine?.probe()), f);
+const toasted = (tag, re) => until(async () => toasts[tag].some((t) => re.test(t)));
+const press = (loc) => (phone ? loc.tap() : loc.click());
+/** The stand-in player of a page: where it is, whether it plays, what it was told. */
+const player = async (p) => {
+  const f = p.frames().find((x) => x.url().startsWith('https://www.youtube-nocookie.com/embed/'));
+  return f ? f.evaluate(() => window.__player?.()).catch(() => null) : null;
+};
+const pos = (p) => p.evaluate(() => window.__tv.tvPos(window.__stores.live.getState().tv));
+
+// ======================================================================== the way there
+console.log('the cinema');
+await a.goto(base + q('a'));
+await a.waitForSelector('.dock');
+await a.waitForFunction(() => window.__places && window.__game?.engine && window.__tv);
+const links = await a.evaluate(() => {
+  const y = window.__tv.parseYouTube;
+  return {
+    watch: y('https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=90s'),
+    short: y('youtu.be/aqz-KE-bpKQ?t=1m30s'),
+    shorts: y('https://m.youtube.com/shorts/aqz-KE-bpKQ'),
+    embed: y('https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?start=12'),
+    bare: y('aqz-KE-bpKQ'),
+    other: y('https://example.com/watch?v=aqz-KE-bpKQ'),
+    list: y('https://www.youtube.com/playlist?list=PL123'),
+    junk: y('javascript:alert(1)'),
+  };
+});
+check('a YouTube link is understood in all its usual forms', links.watch?.id === 'aqz-KE-bpKQ' && links.watch.t === 90 && links.short?.t === 90 && links.shorts?.id === 'aqz-KE-bpKQ' && links.embed?.t === 12 && links.bare?.t === 0, JSON.stringify(links.watch));
+check('…and anything else is refused', links.other === null && links.list === null && links.junk === null);
+
+const cinemaBtn = a.locator('.top-btn.is-cinema');
+check('the top bar has a way to the cinema', (await cinemaBtn.getAttribute('title'))?.includes('кінозал'));
+await press(cinemaBtn);
+check('Anya is in the cinema, open to friends', await until(async () => (await live(a, 'live.place')) === 'cinema' && (await live(a, 'live.net.status')) === 'open'));
+check('…the room shows it, with its own cat', await until(async () => (await probe(a, 'e.room.place')) === 'cinema' && (await probe(a, 'Object.keys(e.pets).join()')) === 'cinema-cat-1'));
+check('…and the banner says so', await until(async () => /Ти у кінозалі/.test((await a.locator('.banner').textContent().catch(() => '')) ?? '')));
+check('the screen is there, empty, with a button for YouTube', (await a.locator('.tv .tv-idle').count()) === 1 && (await a.locator('.tv iframe').count()) === 0);
+const seats = await a.evaluate(() => {
+  const e = window.__game.engine;
+  const room = window.__places.placeLayout('cinema');
+  const of = (kind) => room.items.filter((i) => i.kind === kind).map((i) => e.seatSpot(i.id, 0)?.dir);
+  return { pouf: of('pouf'), bag: of('beanbag'), sofa: [...of('sofa_three'), ...of('sofa_two')], n: room.items.filter((i) => ['pouf', 'beanbag'].includes(i.kind)).length };
+});
+check('twelve seats face the screen; the sofas face the room', seats.n === 12 && [...seats.pouf, ...seats.bag].every((d) => d === 'N') && seats.sofa.every((d) => d === 'S'), JSON.stringify(seats));
+const pic = await a.evaluate(() => fetch('assets/presets/cinema.png').then((r) => r.ok).catch(() => false));
+check('the cinema has its picture for the friends panel', pic);
+check('nothing outside the site was asked for so far', outside.length === 0, outside.map((o) => o.url).join(' '));
+
+// ======================================================================== a friend comes
+const code = await live(a, 'live.net.code');
+await b.goto(base + q('b') + '#/r/' + encodeURIComponent(code));
+check('Bohdan comes in by the invite and sees the cinema', await until(async () => (await live(b, 'live.guestRoom?.place')) === 'cinema' && (await b.locator('.tv').count()) === 1, 9000));
+check('…and is welcomed there', await toasted('B', /кінозал/));
+check('…Anya is told he came', await until(async () => (await live(a, 'live.chat.some((m) => m.system && /Богдан заходить в кінозал/.test(m.text))'))));
+
+// ======================================================================== one video for both
+console.log('watching together');
+await press(a.locator('.tv-idle .tv-btn.is-main'));
+await a.locator('.tv-form input').fill('https://example.com/video');
+await a.locator('.tv-form input').press('Enter');
+check('a link that is not YouTube is refused with a word', (await a.locator('.tv-bad').count()) === 1 && (await live(a, 'live.tv')) === null);
+await a.locator('.tv-form input').fill('https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=90');
+await a.locator('.tv-form input').press('Enter');
+check('Anya puts on a video: it starts for her from the chosen second', await until(async () => (await player(a))?.state === 1 && /start=90/.test((await player(a)).q)), JSON.stringify(await player(a)));
+check('…and for Bohdan, the same video', await until(async () => (await live(b, 'live.tv?.v')) === 'aqz-KE-bpKQ' && (await player(b))?.state === 1), JSON.stringify(await player(b)));
+const frame = await b.locator('.tv iframe').evaluate((f) => ({ src: f.src, sandbox: f.getAttribute('sandbox'), ref: f.referrerPolicy, events: getComputedStyle(f).pointerEvents }));
+check('…in YouTube’s cookie-less frame, which cannot open windows or take clicks', frame.src.startsWith('https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?') && !/allow-popups|allow-top-navigation/.test(frame.sandbox) && frame.events === 'none' && frame.ref === 'strict-origin-when-cross-origin', JSON.stringify(frame));
+await a.waitForTimeout(1500);
+const together = async () => Math.abs((await player(a)).t - (await player(b)).t);
+check('…at the same place in it', (await together()) < 1.5, (await together()).toFixed(2) + ' s apart');
+check('nothing but YouTube’s frame was asked for from outside', outside.every((o) => o.url.startsWith('https://www.youtube-nocookie.com/embed/')), [...new Set(outside.map((o) => new URL(o.url).host))].join(' '));
+
+await press(b.locator('.tv-bar .tv-btn.is-main'));
+check('Bohdan presses pause: it stops for Anya too', await until(async () => (await player(a))?.state === 2 && (await player(b))?.state === 2 && (await live(a, 'live.tv.playing')) === false));
+check('…and she sees who pressed', (await live(a, 'live.tv.by')) === 'Богдан');
+await a.evaluate(() => window.__tv.tvSet({ t: 300 }));
+check('Anya moves to minute five: Bohdan’s video goes there, still paused', await until(async () => Math.abs((await player(b)).t - 300) < 1 && (await player(b)).state === 2), JSON.stringify(await player(b)));
+await press(b.locator('.tv-bar .tv-btn.is-main'));
+check('Bohdan presses play: it goes on for both', await until(async () => (await player(a))?.state === 1 && (await player(b))?.state === 1));
+await a.waitForTimeout(1200);
+check('…together', (await together()) < 1.5, (await together()).toFixed(2) + ' s apart');
+if (!phone) {
+  await a.locator('.tv-bar .tv-skip').nth(1).click();
+  check('the +10 button jumps ahead for both', await until(async () => (await pos(a)) > 309 && Math.abs((await player(b)).t - (await player(a)).t) < 1.5), `${(await pos(a)).toFixed(1)}`);
+}
+
+// ======================================================================== coming late
+console.log('coming late');
+await press(b.locator('.top-btn.is-place'));
+check('Bohdan goes home', await until(async () => (await live(b, 'live.net.status')) === 'off' && (await live(b, 'live.tv')) === null));
+await b.goto(base + q('b') + '#/r/' + encodeURIComponent(code));
+check('he comes back in the middle of the video and it is on for him', await until(async () => (await live(b, 'live.tv?.v')) === 'aqz-KE-bpKQ' && (await player(b))?.state === 1, 10000));
+await b.waitForTimeout(1500);
+check('…at the place where Anya is', (await together()) < 2.5, (await together()).toFixed(2) + ' s apart');
+
+// ======================================================================== pointers
+console.log('pointers');
+const point = async (p, sel, fx, fy) => {
+  const r = await p.locator(sel).first().boundingBox();
+  const x = r.x + r.width * fx;
+  const y = r.y + r.height * fy;
+  if (phone) await p.touchscreen.tap(x, y);
+  else {
+    await p.mouse.move(x - 30, y - 20);
+    await p.mouse.move(x, y, { steps: 6 });
+  }
+};
+// on a phone a tap on the floor also sends the avatar walking, which is fine: the pointer is shown all the same
+await point(a, '.room canvas', 0.5, 0.92);
+/** Where Bohdan sees the pointer inside `sel`, once it has come to rest near (x, y) per cent. */
+const seen = async (sel, x, y) => {
+  let at = null;
+  await until(async () => {
+    at = await b.locator(sel).evaluateAll((els) => (els.length === 1 ? { left: parseFloat(els[0].style.left), top: parseFloat(els[0].style.top), nick: els[0].textContent } : null));
+    return !!at && Math.abs(at.left - x) < 2 && Math.abs(at.top - y) < 2;
+  }, 4000);
+  return at;
+};
+const where = await seen('.cur-layer > .cur', 50, 92);
+check('Bohdan sees Anya’s pointer on the floor, with her name', !!where && Math.abs(where.left - 50) < 2 && Math.abs(where.top - 92) < 2 && where.nick === 'Аня', JSON.stringify(where));
+await point(a, '.tv-screen', 0.25, 0.4);
+const onScreen = await seen('.tv-screen > .cur', 25, 40);
+check('…and over the video, at the same spot of the picture', !!onScreen && Math.abs(onScreen.left - 25) < 2 && Math.abs(onScreen.top - 40) < 2 && (await b.locator('.cur').count()) === 1, JSON.stringify(onScreen));
+check('Anya does not see a pointer of her own', (await a.locator('.cur').count()) === 0 || !(await a.locator('.cur').first().textContent()).includes('Аня'));
+
+// ======================================================================== walking looks even
+console.log('walking');
+await a.evaluate(() => window.__game.engine.standUp?.());
+const walk = await (async () => {
+  const idB = await b.evaluate(() => Object.keys(window.__stores.live.getState().peers)[0]);
+  // Anya walks from one side of the hall to the other; Bohdan's picture of her is sampled every frame
+  await a.evaluate(() => {
+    const e = window.__game.engine;
+    e.walkTo({ x: 120, y: 440 });
+  });
+  await until(async () => (await probe(a, 'e.self.pose')) === 'stand' && Math.abs((await probe(a, 'e.self.x')) - 120) < 2, 9000);
+  // …and has come to rest on Bohdan's screen too
+  await until(async () => Math.abs((await b.evaluate((id) => window.__game.engine.probe().remotes[id]?.rx, idB)) - 120) < 0.5, 4000);
+  await b.waitForTimeout(300);
+  await b.evaluate((id) => {
+    window.__walk = [];
+    const tick = () => {
+      const r = window.__game.engine?.probe().remotes[id];
+      if (r) window.__walk.push([performance.now(), r.rx, r.pose]);
+      if (window.__walk.length < 900) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, idB);
+  await a.evaluate(() => window.__game.engine.walkTo({ x: 840, y: 440 }));
+  await until(async () => (await probe(a, 'e.self.pose')) === 'stand' && Math.abs((await probe(a, 'e.self.x')) - 840) < 2, 9000);
+  await b.waitForTimeout(900);
+  const s = await b.evaluate(() => window.__walk);
+  const first = s.findIndex((p, i) => i > 0 && p[1] - s[i - 1][1] > 0.2);
+  let lastMove = first;
+  for (let i = first; i < s.length; i++) if (i > 0 && s[i][1] - s[i - 1][1] > 0.05) lastMove = i;
+  let stall = 0;
+  let back = 0;
+  let still = 0;
+  let idle = 0;
+  for (let i = first + 1; i <= lastMove; i++) {
+    const d = s[i][1] - s[i - 1][1];
+    if (d < -0.5) back++;
+    if (d < 0.05) {
+      still += s[i][0] - s[i - 1][0];
+      idle += s[i][0] - s[i - 1][0];
+      stall = Math.max(stall, still);
+    } else still = 0;
+  }
+  return { n: s.length, first, stall: Math.round(stall), idle: Math.round(idle), back, end: s[s.length - 1]?.[1], took: Math.round(s[lastMove][0] - s[first][0]) };
+})();
+// one late message while the tests run four at a time makes a short pause; the old stop-and-go walk stood
+// still for a large share of the way, which `idle` catches
+check('Bohdan sees Anya cross the hall in one even walk: no stops, no steps back', walk.first > 0 && walk.stall < 250 && walk.idle < walk.took * 0.08 && walk.back === 0 && Math.abs(walk.end - 840) < 2, JSON.stringify(walk));
+
+// ======================================================================== a video that will not start with sound
+console.log('sound');
+await a.evaluate(() => window.__tv.tvSet({ v: 'BLOCKED0000' }));
+check('a video the browser will not start with sound starts silent', await until(async () => (await player(a))?.state === 1 && (await player(a)).muted && (await player(b))?.state === 1, 9000), JSON.stringify(await player(a)));
+check('…with a button to turn the sound on', await until(async () => (await a.locator('.tv-chip').count()) === 1));
+await press(a.locator('.tv-chip'));
+check('…which turns it on, for this viewer only', await until(async () => (await player(a)).muted === false && (await a.locator('.tv-chip').count()) === 0) && (await player(b)).muted === true);
+
+// ======================================================================== the screen grows and shrinks
+console.log('the screen');
+const room = await a.locator('.room-wrap').boundingBox();
+const small = await a.locator('.tv').boundingBox();
+const bar = await a.locator('.tv-bar').boundingBox();
+const vp = a.viewportSize();
+check('the remote fits on the screen', bar.x >= -1 && bar.x + bar.width <= vp.width + 1 && bar.height < 60, `${Math.round(bar.x)}..${Math.round(bar.x + bar.width)} of ${vp.width}, ${Math.round(bar.height)} high`);
+if (phone) {
+  // the room is wider than a phone, so there the screen is docked at the top from the start
+  check('on a phone the screen is docked at the top, as wide as the display, with the room below', Math.abs(small.x - room.x) < 2 && Math.abs(small.width - room.width) < 2 && Math.abs(small.y - room.y) < 2 && small.height >= (small.width * 9) / 16 && small.height < room.height * 0.7, `${Math.round(small.width)}×${Math.round(small.height)} of ${Math.round(room.width)}×${Math.round(room.height)}`);
+  await press(a.locator('.tv-bar .tv-btn[aria-pressed]'));
+  check('…the button puts it back on the wall of the hall', await until(async () => (await a.locator('.tv').boundingBox()).width > vp.width + 50));
+  await a.screenshot({ path: 'shots/cinema/test-phone-wall.png' }).catch(() => {});
+  await press(a.locator('.tv-bar .tv-btn[aria-pressed]'));
+  check('…and docks it again', await until(async () => Math.abs((await a.locator('.tv').boundingBox()).width - small.width) < 2));
+} else {
+  await press(a.locator('.tv-bar .tv-btn[aria-pressed]'));
+  const big = await a.locator('.tv').boundingBox();
+  check('“fill the room” spreads the screen over the whole room view', Math.abs(big.x - room.x) < 2 && Math.abs(big.width - room.width) < 2 && Math.abs(big.height - room.height) < 2 && big.width * big.height > small.width * small.height * 1.3, `${Math.round(small.width)}×${Math.round(small.height)} → ${Math.round(big.width)}×${Math.round(big.height)}`);
+  check('…for Anya alone', !(await b.locator('.tv.is-big').count()));
+  await a.screenshot({ path: 'shots/cinema/test-big.png' }).catch(() => {});
+  await press(a.locator('.tv-bar .tv-btn[aria-pressed]'));
+  check('…and back', await until(async () => Math.abs((await a.locator('.tv').boundingBox()).width - small.width) < 2));
+}
+await a.screenshot({ path: `shots/cinema/test${phone ? '-phone' : ''}.png` }).catch(() => {});
+
+// ======================================================================== whose cinema it is
+console.log('whose cinema');
+check('Bohdan cannot rearrange it', await b.locator('.dock .dock-btn').first().isDisabled());
+await press(a.locator('.dock .dock-btn').first());
+check('Anya can: the panel is called “My cinema”', await until(async () => /Мій кінозал/.test((await a.locator('.side .panel-head').textContent().catch(() => '')) ?? '')));
+await a.evaluate(() => window.__stores.live.setState({ panel: null }));
+
+// ======================================================================== switching off, going home
+console.log('the end');
+await press(b.locator('.tv-bar .tv-btn').last());
+check('Bohdan switches the screen off: it goes dark for both', await until(async () => (await a.locator('.tv iframe').count()) === 0 && (await b.locator('.tv iframe').count()) === 0 && (await a.locator('.tv-idle').count()) === 1));
+await a.evaluate(() => window.__tv.tvSet({ v: 'aqz-KE-bpKQ' }));
+await until(async () => (await player(b))?.state === 1);
+await press(a.locator('.top-btn.is-place'));
+check('Anya goes home: the cinema closes and Bohdan is told', (await toasted('B', /Кінозал зачинився/)) && (await until(async () => (await live(b, 'live.net.status')) === 'off')));
+check('…nothing of the screen is left on either side', (await live(a, 'live.tv')) === null && (await live(b, 'live.tv')) === null && (await b.locator('.tv').count()) === 0 && (await a.locator('.tv').count()) === 0);
+check('no script errors on the pages', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+await browser.close();
+const failed = results.filter((r) => !r).length;
+console.log(failed ? `\n${failed} of ${results.length} CHECKS FAILED` : `\nALL ${results.length} CHECKS PASSED`);
+process.exit(failed ? 1 : 0);

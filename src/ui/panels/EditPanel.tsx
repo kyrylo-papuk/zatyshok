@@ -9,18 +9,14 @@ import { DEFAULT_VIEW, VIEWS, viewFile, viewParts } from '../../game/views';
 import { NO_WEATHER, WEATHER_NAME, WEATHERS, weatherOf } from '../../game/weather';
 import type { Fur, LightMode, Pet, PlacedItem } from '../../game/types';
 import { pick, useLang, useTr } from '../../i18n';
-import { cafeLayout, pushLayout, resetCafe, saveRoom } from '../../net';
+import { PLACES } from '../../game/places';
+import { placeLayout, pushLayout, resetPlace, saveRoom } from '../../net';
 import { useApp, useLive } from '../../state/store';
 import { Btn, Card, cx, ItemPic, Panel, Seg } from '../kit';
 
 const L = {
   uk: {
     title: 'Моя кімната',
-    titleCafe: 'Моє котокафе',
-    cafeLead: 'Це твоє котокафе. Столи, стільці й усе інше тут переставляєш тільки ти — гості бачать зміни одразу, але самі нічого посунути не можуть.',
-    cafeReset: 'Повернути стандартне котокафе',
-    cafeResetAsk: 'Прибрати всі зміни й повернути котокафе таким, яким воно було спочатку?',
-    cafeResetDone: 'Котокафе знову стандартне.',
     look: 'Стіни й підлога',
     how: 'Тут міняються стіни, підлога й вікно, а в інших вкладках є меблі: обери річ і клацни в кімнаті, куди її поставити. Те, що вже стоїть, можна перетягувати. Натисни на річ — і її можна перефарбувати чи повернути.',
     selected: 'Вибрано',
@@ -64,11 +60,6 @@ const L = {
   },
   en: {
     title: 'My room',
-    titleCafe: 'My cat café',
-    cafeLead: 'This is your cat café. Only you move the tables, chairs and everything else here — guests see the changes at once but cannot move anything themselves.',
-    cafeReset: 'Restore the standard café',
-    cafeResetAsk: 'Remove all changes and bring the café back to how it was at first?',
-    cafeResetDone: 'The café is standard again.',
     look: 'Walls & floor',
     how: 'Change the walls, floor and window here; the other tabs hold furniture: pick a thing, then click in the room to put it down. Things already in the room can be dragged. Click a thing to repaint or turn it.',
     selected: 'Selected',
@@ -173,12 +164,12 @@ function Swatch({ on, label, look, small, onClick }: { on: boolean; label: strin
 
 type Tab = Group | 'look' | 'ready';
 
-/** The room being arranged: the own room at home, the own café while there. */
+/** The room being arranged: the own room at home, the own café or cinema while there. */
 function useEditRoom() {
-  const inCafe = useLive((s) => s.place === 'cafe');
+  const at = useLive((s) => s.place);
   const own = useApp((s) => s.room);
-  const cafe = useApp((s) => s.cafe);
-  return inCafe ? (cafe ?? cafeLayout()) : own;
+  const mine = useApp((s) => (at ? s[at] : null));
+  return at ? (mine ?? placeLayout(at)) : own;
 }
 
 /** Ready-made rooms: a picture of each, and a way back to the room there was before. */
@@ -246,7 +237,9 @@ export function EditPanel() {
   const lightMode = useApp((s) => s.lightMode);
   const selectedId = useLive((s) => s.selectedItem);
   const placing = useLive((s) => s.placing);
-  const inCafe = useLive((s) => s.place === 'cafe');
+  const at = useLive((s) => s.place);
+  const inCafe = !!at;
+  const P = at ? PLACES[at][lang] : null;
   const sel = room.items.find((i) => i.id === selectedId);
   const selDef = sel ? CATALOG[sel.kind] : undefined;
 
@@ -327,22 +320,22 @@ export function EditPanel() {
   } else top = <p className="muted">{t.how}</p>;
 
   return (
-    <Panel title={inCafe ? t.titleCafe : t.title} icon={inCafe ? 'coffee' : 'sofa'}>
-      {inCafe && !sel && !placing && (
+    <Panel title={P ? P.my : t.title} icon={at ? PLACES[at].icon : 'sofa'}>
+      {at && P && !sel && !placing && (
         <Card>
           <p className="muted" style={{ marginTop: 0 }}>
-            {t.cafeLead}
+            {P.mine}
           </p>
           <Btn
             small
             icon="reload"
             onClick={() => {
-              if (!window.confirm(t.cafeResetAsk)) return;
-              resetCafe();
-              useLive.getState().showToast(t.cafeResetDone);
+              if (!window.confirm(P.resetAsk)) return;
+              resetPlace(at);
+              useLive.getState().showToast(P.resetDone);
             }}
           >
-            {t.cafeReset}
+            {P.standard}
           </Btn>
         </Card>
       )}

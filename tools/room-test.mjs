@@ -320,6 +320,12 @@ await page.waitForTimeout(1500);
 check('“Next” loads another track', new Set(tracks().map(([n]) => n)).size >= 2 && tracks().length > firstTrack, [...new Set(tracks().map(([n]) => n))].join(', '));
 check('music is still marked as playing', await page.getByRole('button', { name: 'Pause' }).isVisible());
 
+// a clear sky first: the weather "changes by itself" with the real date and time, and may already be rain or snow
+await page.evaluate(() => {
+  const app = window.__stores.app.getState();
+  app.setRoom({ ...app.room, weather: 'clear' });
+});
+await page.waitForTimeout(4500);
 const dry = await windowColour();
 await page.getByRole('slider', { name: 'Дощ' }).fill('0.5');
 await page.waitForTimeout(1500);

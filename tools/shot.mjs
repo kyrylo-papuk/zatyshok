@@ -1,6 +1,6 @@
 // Screenshot helper for development: opens the app in headless Edge with a ready-made profile.
 //   node tools/shot.mjs <out.png> [--light=evening] [--w=1280] [--h=800] [--panel=edit] [--click=<button text>] [--do=sit|sleep|rest] [--profile=N] [--query=...] [--wait=ms] [--clip] [--fresh] [--view=village]
-//     [--preset=gamer] [--weather=rain|snow|clear|auto] [--cafe]
+//     [--preset=gamer] [--weather=rain|snow|clear|auto] [--cafe] [--place=cinema]
 import { chromium } from 'playwright-core';
 
 const args = Object.fromEntries(process.argv.slice(3).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? '1']));
@@ -42,6 +42,10 @@ if (args.preset || args.weather) {
     // the room starts with the weather already there (instead of fading it in)
     await page.reload();
   }
+}
+if (args.place) {
+  await page.waitForFunction(() => window.__places && window.__game?.engine);
+  await page.evaluate((p) => window.__places.goPlace(p), args.place);
 }
 if (args.cafe) {
   // go to the cat café (best with --query=net=local, so that no real network is used)

@@ -4,6 +4,8 @@ import { dayName, useLang, useTr, weekday } from '../../i18n';
 import { lessonNow, safeUrl, useApp, useLive, type Lesson } from '../../state/store';
 import '../../styles/panels.css';
 import { Btn, Card, cx, Icon, Panel, Seg } from '../kit';
+import { DIARIES, DIARY } from '../../content/diaries';
+import { GoogleScheduleCard } from './GoogleCards';
 
 const L = {
   uk: {
@@ -224,6 +226,50 @@ function LessonForm({ initial, day, onDone }: { initial: Lesson | null; day: num
 }
 
 /** The schedule comes in from a calendar file and goes back out; the file is read on the device and sent nowhere. */
+const D = {
+  uk: {
+    title: 'Мій щоденник',
+    pick: 'Обери свій шкільний щоденник',
+    none: 'не обрано',
+    open: 'Відкрити щоденник',
+    note: 'Щоденники не дають іншим застосункам читати оцінки й розклад, тому «Затишок» лише відкриває твій щоденник у новій вкладці. Розклад можна перенести файлом календаря або з Google Календаря — картки вище.',
+  },
+  en: {
+    title: 'My school diary',
+    pick: 'Choose your school diary',
+    none: 'not chosen',
+    open: 'Open the diary',
+    note: 'School diaries do not let other apps read marks or the timetable, so Zatyshok only opens your diary in a new tab. The timetable can be brought over with a calendar file or from Google Calendar — the cards above.',
+  },
+};
+
+/** A shortcut to the student's own school diary. */
+function DiaryCard() {
+  const t = useTr(D);
+  const id = useApp((s) => s.diary);
+  const d = DIARY[id];
+  return (
+    <Card title={t.title}>
+      <div className="col">
+        <select className="club-select" value={d ? id : ''} aria-label={t.pick} onChange={(e) => useApp.getState().setDiary(e.target.value)}>
+          <option value="">{t.pick}: {t.none}</option>
+          {DIARIES.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+        {d && (
+          <a className="nes-btn is-primary diary-open" href={d.url} target="_blank" rel="noopener noreferrer">
+            {t.open}: {d.name}
+          </a>
+        )}
+        <span className="muted small">{t.note}</span>
+      </div>
+    </Card>
+  );
+}
+
 function CalendarCard() {
   const t = useTr(L);
   const lang = useLang();
@@ -380,6 +426,8 @@ export function SchedulePanel() {
 
       <p className="muted small">{t.hint}</p>
       <CalendarCard />
+      <GoogleScheduleCard />
+      <DiaryCard />
     </Panel>
   );
 }

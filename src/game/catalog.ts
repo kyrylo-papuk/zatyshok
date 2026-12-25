@@ -114,6 +114,9 @@ table('table_fold', 'Складаний стіл', 'Folding table');
 table('table_coffee', 'Журнальний столик', 'Coffee table');
 table('table_low', 'Низький столик', 'Low table');
 
+/** Seats without a back: in the cinema whoever sits on one faces the screen, away from the viewer. */
+export const BACKLESS = new Set(['pouf', 'beanbag', 'ottoman', 'stool', 'bench']);
+
 // seats
 const seat = (kind: string, uk: string, en: string, face: SeatSpec['face'], slots: number[], dy = 0) => add('seats', 'floor', kind, uk, en, { seat: { face, slots, dy } });
 seat('chair_office', 'Офісне крісло', 'Office chair', 'left', [7], 1);

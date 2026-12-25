@@ -1,6 +1,8 @@
 import type { AvatarNet, RoomState } from '../game/types';
 import { sanitizeNet, type FileMeta } from './safety';
 
+/** Small extra messages of a shared place: the cinema screen and the pointers of the people there. */
+export type ExtraKind = 'tv' | 'cur';
 export type CloseReason = 'kicked' | 'full' | 'host-left' | 'no-host' | 'error';
 
 export interface SessionEvents {
@@ -14,6 +16,8 @@ export interface SessionEvents {
   file(from: string, data: unknown, meta: unknown): void;
   /** A file is on its way from someone: 0…1. */
   fileProgress(from: string, meta: unknown, progress: number): void;
+  /** The cinema screen changed, or somebody moved their pointer; the text comes unchecked. */
+  extra(kind: ExtraKind, from: string, data: unknown): void;
   /** One other person could not be reached (usually a strict home router); the session goes on. */
   peerFailed(): void;
   closed(reason: CloseReason): void;
@@ -26,6 +30,7 @@ export interface Session {
   sendChat(text: string): void;
   /** Send a file to everybody in the room, straight from browser to browser; `onProgress` gets 0…1. */
   sendFile(data: ArrayBuffer, meta: FileMeta, onProgress?: (progress: number) => void): Promise<void>;
+  sendExtra(kind: ExtraKind, data: string): void;
   kick(id: string): void;
   leave(): void;
 }
@@ -78,6 +83,7 @@ export const createLocalSession: SessionFactory = (role, code, ev) => {
       ev.layout(m.room);
     } else if (m.t === 'chat') ev.chat(m.from, m.text);
     else if (m.t === 'file') ev.file(m.from, m.data, m.meta);
+    else if (m.t === 'x') ev.extra(m.k as ExtraKind, m.from, m.d);
     else if (m.t === 'bye') {
       delete peers[m.from];
       ev.peers({ ...peers }, hostId);
@@ -107,6 +113,7 @@ export const createLocalSession: SessionFactory = (role, code, ev) => {
       post({ t: 'file', meta, data });
       onProgress?.(1);
     },
+    sendExtra: (k, d) => void post({ t: 'x', k, d }),
     kick: (target) => void (role === 'host' && post({ t: 'kick', target })),
     leave: () => end(null),
   };

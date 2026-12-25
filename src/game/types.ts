@@ -14,8 +14,9 @@ export interface Pet {
 export type LightMode = 'auto' | 'day' | 'evening' | 'night';
 /** The weather outside the window: chosen, or 'auto' (it changes by itself, the same on every screen). */
 export type Weather = 'auto' | 'clear' | 'rain' | 'snow';
-/** A place away from home where friends meet (its layout is fixed, nobody edits it). */
-export type Place = 'cafe';
+/** A place away from home where friends meet; whoever opens it may rearrange it. */
+export type Place = 'cafe' | 'cinema';
+export const PLACE_IDS: readonly Place[] = ['cafe', 'cinema'];
 
 /**
  * One piece of furniture or decor placed in a room. The room is seen from the side;
@@ -52,7 +53,7 @@ export interface RoomState {
   view?: string;
   /** Missing = 'auto'. */
   weather?: Weather;
-  /** Set for a meeting place (the café) instead of somebody's own room. */
+  /** Set for a meeting place (the café, the cinema) instead of somebody's own room. */
   place?: Place;
   /** A voice call the owner invites the guests to (Discord, Google Meet…): sent along with the room, never saved in it. */
   voice?: string;

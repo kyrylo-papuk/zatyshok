@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PLACES } from '../../game/places';
 import type { Status } from '../../game/types';
 import { pick, useLang, useTr } from '../../i18n';
 import { openRoom, refreshSelf, visit } from '../../net';
@@ -7,6 +8,7 @@ import { INTEREST, INTERESTS, MAX_INTERESTS } from '../../social/interests';
 import { MAX_CLUBS, useApp, useLive, type Club } from '../../state/store';
 import { AvatarPic, Btn, Card, cx, Icon } from '../kit';
 import { copyText } from '../share';
+import { GoogleClassesCard } from './GoogleCards';
 
 const L = {
   uk: {
@@ -19,7 +21,6 @@ const L = {
     online: (n: number) => `Онлайн: ${n}`,
     nobody: 'Зараз нікого з клубу немає онлайн.',
     visit: 'У гості',
-    inCafe: 'у котокафе ☕',
     joinCafe: 'Приєднатися',
     there: 'ти тут',
     share: 'Покликати клуб до себе',
@@ -58,7 +59,6 @@ const L = {
     online: (n: number) => `Online: ${n}`,
     nobody: 'Nobody from the club is online right now.',
     visit: 'Visit',
-    inCafe: 'in the cat café ☕',
     joinCafe: 'Join',
     there: 'you are here',
     share: 'Invite the club over',
@@ -198,7 +198,7 @@ function ClubCard({ club }: { club: Club }) {
                 <b>{m.nick}</b>{' '}
                 <span className="muted small">
                   · {t.status[m.status]}
-                  {m.room && m.place === 'cafe' ? ' · ' + t.inCafe : ''}
+                  {m.room && m.place ? ` · ${PLACES[m.place][lang].at} ${PLACES[m.place][lang].emoji}` : ''}
                 </span>
                 <InterestDots ids={m.interests} mine={mine} />
               </div>
@@ -206,8 +206,8 @@ function ClubCard({ club }: { club: Club }) {
                 (here ? (
                   <span className="muted small">{t.there}</span>
                 ) : (
-                  <Btn small kind="primary" icon={m.place === 'cafe' ? 'coffee' : 'door'} onClick={() => visit(m.room)}>
-                    {m.place === 'cafe' ? t.joinCafe : t.visit}
+                  <Btn small kind="primary" icon={m.place ? PLACES[m.place].icon : 'door'} onClick={() => visit(m.room)}>
+                    {m.place ? t.joinCafe : t.visit}
                   </Btn>
                 ))}
             </div>
@@ -263,6 +263,7 @@ export function ClubsSection() {
       <p>{t.lead}</p>
       {clubs.length ? clubs.map((c) => <ClubCard key={c.code} club={c} />) : <p className="muted">{t.none}</p>}
       <Interests />
+      <GoogleClassesCard />
       <Card title={t.create}>
         <label className="label" htmlFor="club-interest">
           {t.interest}

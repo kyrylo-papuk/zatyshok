@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PLACES } from '../../game/places';
 import { useLang, useTr } from '../../i18n';
 import { newInvite, openRoom, visit } from '../../net';
 import { friendLink, newFriendInvite, parseFriendLink } from '../../net/social';
@@ -23,7 +24,6 @@ const L = {
     none: 'Поки що друзів немає. Створи посилання або встав те, що надіслали тобі.',
     offline: 'не в мережі',
     visit: 'У гості',
-    inCafe: 'у котокафе ☕',
     join: 'Приєднатися',
     there: 'ти тут',
     remove: 'Прибрати з друзів',
@@ -36,7 +36,7 @@ const L = {
     waitingThem: 'чекаємо, поки ви обоє будете онлайн',
     cancel: 'Скасувати',
     roomOpen: 'Твоя кімната відчинена — друзі бачать це й можуть зайти.',
-    cafeOpen: 'Ти в котокафе — друзі бачать це й можуть приєднатися.',
+    placeOpen: (at: string) => `Ти ${at} — друзі бачать це й можуть приєднатися.`,
     roomClosed: 'Твоя кімната зачинена. Відчини її, і друзі зможуть зайти.',
     open: 'Відчинити кімнату',
     addTitle: 'Мені надіслали посилання',
@@ -69,7 +69,6 @@ const L = {
     none: 'No friends yet. Make a link, or paste one somebody sent you.',
     offline: 'offline',
     visit: 'Visit',
-    inCafe: 'in the cat café ☕',
     join: 'Join',
     there: 'you are here',
     remove: 'Remove from friends',
@@ -82,7 +81,7 @@ const L = {
     waitingThem: 'waiting until you are both online',
     cancel: 'Cancel',
     roomOpen: 'Your room is open — friends can see it and come in.',
-    cafeOpen: 'You are in the cat café — friends can see it and join you.',
+    placeOpen: (at: string) => `You are ${at} — friends can see it and join you.`,
     roomClosed: 'Your room is closed. Open it and friends can come in.',
     open: 'Open my room',
     addTitle: 'Somebody sent me a link',
@@ -156,7 +155,7 @@ function FriendRow({ f }: { f: Friend }) {
         <b>{f.nick}</b>{' '}
         <span className="muted small">
           · {on ? statusText(on.status, lang) : t.offline}
-          {on?.room && on.place === 'cafe' ? ' · ' + t.inCafe : ''}
+          {on?.room && on.place ? ` · ${PLACES[on.place][lang].at} ${PLACES[on.place][lang].emoji}` : ''}
         </span>
         {on && <InterestDots ids={on.interests} mine={mine} />}
       </div>
@@ -164,8 +163,8 @@ function FriendRow({ f }: { f: Friend }) {
         (here ? (
           <span className="muted small">{t.there}</span>
         ) : (
-          <Btn small kind="primary" icon={on.place === 'cafe' ? 'coffee' : 'door'} onClick={() => visit(on.room)}>
-            {on.place === 'cafe' ? t.join : t.visit}
+          <Btn small kind="primary" icon={on.place ? PLACES[on.place].icon : 'door'} onClick={() => visit(on.room)}>
+            {on.place ? t.join : t.visit}
           </Btn>
         ))}
       <Btn small icon="close" aria-label={t.remove} title={t.remove} onClick={remove} />
@@ -204,7 +203,7 @@ export function FriendsSection() {
   confirmed.sort((a, b) => rank(a) - rank(b) || a.nick.localeCompare(b.nick));
   const waiting = friends.filter((f) => !f.peer && f.code !== shown?.code);
   const hosting = net.role === 'host' && net.status !== 'off';
-  const inCafe = useLive((s) => s.place === 'cafe');
+  const place = useLive((s) => s.place);
 
   const make = () => {
     const pending = friends.filter((f) => f.mine && !f.peer).length;
@@ -223,8 +222,8 @@ export function FriendsSection() {
           {confirmed.length ? confirmed.map((f) => <FriendRow key={f.code} f={f} />) : <span className="muted">{t.none}</span>}
           {net.role !== 'guest' && (
             <div className="row nowrap small" style={{ marginTop: 4 }}>
-              <Icon name={inCafe ? 'coffee' : 'door'} />
-              <span className="grow">{inCafe ? t.cafeOpen : hosting ? t.roomOpen : t.roomClosed}</span>
+              <Icon name={place ? PLACES[place].icon : 'door'} />
+              <span className="grow">{place ? t.placeOpen(PLACES[place][lang].at) : hosting ? t.roomOpen : t.roomClosed}</span>
               {!hosting && (
                 <Btn small kind="primary" onClick={openRoom}>
                   {t.open}

@@ -1,18 +1,19 @@
 import { CATALOG, FLOORS, FUR, MAX_PET_NAME, MAX_PETS, ROOM_H, ROOM_W, WALL_STYLES, WALLS, WINDOWS } from '../game/catalog';
 import { game } from '../game/controller';
-import { cafeRoom } from '../game/places';
+import { PLACES, placeRoom } from '../game/places';
 import { PRESETS, presetRoom } from '../game/presets';
 import { FABRIC, WOOD } from '../game/palette';
 import { DEFAULT_VIEW, VIEWS } from '../game/views';
 import { WEATHERS } from '../game/weather';
-import type { AvatarNet, Fur, Pet, PlacedItem, RoomState, Weather } from '../game/types';
+import { PLACE_IDS, type AvatarNet, type Fur, type Pet, type Place, type PlacedItem, type RoomState, type Weather } from '../game/types';
 import { getLang } from '../i18n';
 import { forgetFiles, useApp, useLive, type ChatMsg } from '../state/store';
 import { voiceLink } from './links';
 import { socialStatus } from './social';
 import { chatText, cleanFileMeta, cleanText, forBubble, isPicture, MAX_FILE, RateLimit, type FileMeta } from './safety';
 import { createLocalSession, type CloseReason, type Session, type SessionEvents } from './session';
-import { createTrysteroSession } from './trystero';
+import { createTrysteroSession, MAX_PEOPLE } from './trystero';
+import { forgetTv, heardExtra, tvSet } from './tv';
 
 /** `?net=local` swaps the real network for a same-browser channel (automated tests). */
 const LOCAL = new URLSearchParams(location.search).get('net') === 'local';
@@ -22,10 +23,7 @@ export const net: { session: Session | null; self: AvatarNet | null } = { sessio
 const TXT = {
   uk: {
     joined: (n: string) => `${n} заходить у кімнату`,
-    joinedCafe: (n: string) => `${n} заходить у котокафе ☕`,
     left: (n: string) => `${n} виходить`,
-    cafeClosed: 'Котокафе зачинилося — ти знову вдома.',
-    welcomeCafe: (n: string) => `Ласкаво просимо в котокафе! Тут ${n} ☕ Котиків можна погладити.`,
     hidden: 'У тебе ввімкнено безпечний чат: посилання, нікнейми з @ та номери телефонів ховаються.',
     slow: 'Трохи повільніше 🙂',
     fileBig: 'Файл завеликий: у чат проходять файли до 10 МБ.',
@@ -33,7 +31,7 @@ const TXT = {
     fileAlone: 'У кімнаті поки нікого немає — файл нема кому отримати.',
     fileFailed: (n: string) => `Не вдалося надіслати «${n}».`,
     kicked: 'Господар кімнати завершив твій візит.',
-    full: 'У кімнаті вже немає місця (до 6 людей).',
+    full: `У кімнаті вже немає місця (до ${MAX_PEOPLE} людей).`,
     hostLeft: 'Господар вийшов, тож кімната зачинилась.',
     noHost: 'Не вдалося зайти. Господар має бути в мережі з відкритою кімнатою. Спробуй ще раз або попроси нове посилання.',
     error: 'Зʼєднання не вдалося. Перевір інтернет і спробуй ще раз.',
@@ -43,10 +41,7 @@ const TXT = {
   },
   en: {
     joined: (n: string) => `${n} comes in`,
-    joinedCafe: (n: string) => `${n} comes into the cat café ☕`,
     left: (n: string) => `${n} leaves`,
-    cafeClosed: 'The cat café closed — you are back home.',
-    welcomeCafe: (n: string) => `Welcome to the cat café! ${n} is here ☕ You can stroke the cats.`,
     hidden: 'Your safe chat is on: links, @nicknames and phone numbers are hidden.',
     slow: 'A little slower 🙂',
     fileBig: 'The file is too big: the chat takes files up to 10 MB.',
@@ -54,7 +49,7 @@ const TXT = {
     fileAlone: 'Nobody else is in the room yet — there is no one to get the file.',
     fileFailed: (n: string) => `Could not send “${n}”.`,
     kicked: 'The room owner ended your visit.',
-    full: 'The room is full (up to 6 people).',
+    full: `The room is full (up to ${MAX_PEOPLE} people).`,
     hostLeft: 'The owner left, so the room is closed.',
     noHost: 'Could not get in. The owner has to be online with the room open. Try again or ask for a new link.',
     error: 'Connection failed. Check your internet and try again.',
@@ -101,7 +96,7 @@ export function sanitizeRoom(raw: unknown): RoomState | null {
     // a view this version does not know (sent by a newer one) shows the city
     view: oneOf(r.view, VIEWS.map((v) => v.id), DEFAULT_VIEW),
     weather: oneOf(r.weather, WEATHER_IDS, 'auto') as Weather,
-    ...(r.place === 'cafe' ? { place: 'cafe' as const } : {}),
+    ...(PLACE_IDS.includes(r.place as Place) ? { place: r.place as Place } : {}),
     // only a link to a known voice service gets through
     ...(voiceLink(r.voice) ? { voice: voiceLink(r.voice)!.url } : {}),
     pets: cleanPets(r.pets),
@@ -132,25 +127,30 @@ const fileKey = (from: string, m: FileMeta) => `${from}|${m.name}|${m.size}`;
 /** Is the safe chat on (links, phone numbers and swear words hidden on this device)? */
 const safe = () => useApp.getState().chatSafe;
 
-/** In the café now (as the one who opened it, or as a guest there)? */
-const inCafe = () => {
+/** The meeting place one is in now (as the one who opened it, or as a guest there); null in a room. */
+const placeNow = (): Place | null => {
   const live = useLive.getState();
-  return live.place === 'cafe' || live.guestRoom?.place === 'cafe';
+  return live.place ?? live.guestRoom?.place ?? null;
 };
+const placeText = (p: Place) => PLACES[p][getLang()];
 
-let cafe: RoomState | null = null;
-/** The session was opened only to go to the café, so going home closes it again. */
-let cafeOwn = false;
+const fresh: Partial<Record<Place, RoomState>> = {};
+/** The session was opened only to go to a place, so going home closes it again. */
+let placeOwn = false;
 /**
- * The café as it is shown and sent while one is there: the own café as its owner last arranged it, or the
+ * A place as it is shown and sent while one is there: the own one as its owner last arranged it, or the
  * standard one (made afresh for each visit). Only the one who opened it can rearrange it.
  */
-export function cafeLayout(): RoomState {
-  return useApp.getState().cafe ?? (cafe ??= cafeRoom(getLang()));
+export function placeLayout(p: Place): RoomState {
+  return useApp.getState()[p] ?? (fresh[p] ??= placeRoom(p, getLang()));
 }
+export const cafeLayout = () => placeLayout('cafe');
 
-/** What the owner shows the guests: the own room, or the café while there. */
-const hostLayout = () => (useLive.getState().place === 'cafe' ? cafeLayout() : useApp.getState().room);
+/** What the owner shows the guests: the own room, or the place they are at. */
+const hostLayout = () => {
+  const p = useLive.getState().place;
+  return p ? placeLayout(p) : useApp.getState().room;
+};
 
 /** The room as it is sent: with the owner's voice-call link, when there is one. */
 function withVoice(room: RoomState): RoomState {
@@ -173,6 +173,7 @@ function start(role: 'host' | 'guest', code: string) {
   fileRecvLimits.clear();
   incoming.clear();
   forgetFiles(useLive.getState().chat);
+  forgetTv();
   useLive.setState({ net: { status: 'connecting', role, code: role === 'guest' ? code : '' }, peers: {}, hostId: null, guestRoom: null, chat: [], unread: 0 });
   let session: Session | null = null;
   let greeted = false;
@@ -183,7 +184,7 @@ function start(role: 'host' | 'guest', code: string) {
     const host = live.hostId ? live.peers[live.hostId] : undefined;
     if (role !== 'guest' || greeted || !host || !live.guestRoom) return;
     greeted = true;
-    live.showToast(live.guestRoom.place === 'cafe' ? t().welcomeCafe(host.nick) : t().welcome(host.nick));
+    live.showToast(live.guestRoom.place ? placeText(live.guestRoom.place).welcome(host.nick) : t().welcome(host.nick));
   };
   const ev: SessionEvents = {
     open(full) {
@@ -195,7 +196,8 @@ function start(role: 'host' | 'guest', code: string) {
       if (!mine()) return;
       const before = useLive.getState().peers;
       const live = useLive.getState();
-      const came = inCafe() ? t().joinedCafe : t().joined;
+      const p = placeNow();
+      const came = p ? (n: string) => `${n} ${getLang() === 'uk' ? 'заходить' : 'comes'} ${placeText(p).to} ${placeText(p).emoji}` : t().joined;
       for (const id of Object.keys(peers)) if (!before[id]) live.pushChat(sys(came(peers[id].nick)));
       for (const id of Object.keys(before)) if (!peers[id]) live.pushChat(sys(t().left(before[id].nick)));
       // with the safe chat on, the bubbles over other people's heads are cleaned as well
@@ -261,6 +263,9 @@ function start(role: 'host' | 'guest', code: string) {
       else if (fileAllowed(from)) live.pushChat({ id: uid(), from, nick: live.peers[from].nick, text: '', at: Date.now(), file });
       else URL.revokeObjectURL(file.url);
     },
+    extra(kind, from, data) {
+      if (mine()) heardExtra(kind, from, data);
+    },
     peerFailed() {
       if (mine()) useLive.getState().showToast(t().peerFailed);
     },
@@ -285,49 +290,56 @@ function fileAllowed(from: string): boolean {
 
 function finish(reason: CloseReason | null) {
   const wasGuest = useLive.getState().net.role === 'guest';
-  const wasCafe = inCafe();
+  const wasPlace = placeNow();
   // the files of the chat lived in this tab's memory: they go with the room
   forgetFiles(useLive.getState().chat);
   incoming.clear();
+  forgetTv();
   // a closed room is no longer offered to any club; whoever was in the café goes home
   useLive.setState({ net: { status: 'off', role: null, code: '' }, peers: {}, hostId: null, guestRoom: null, chat: [], unread: 0, chatOpen: false, clubShared: [], place: null });
-  cafe = null;
-  cafeOwn = false;
+  for (const p of PLACE_IDS) delete fresh[p];
+  placeOwn = false;
   if (wasGuest && location.hash.startsWith('#/r/')) history.replaceState(null, '', location.pathname + location.search);
   if (!reason) return;
   const m = t();
-  useLive.getState().showToast(reason === 'host-left' && wasCafe ? m.cafeClosed : { kicked: m.kicked, full: m.full, 'host-left': m.hostLeft, 'no-host': m.noHost, error: m.error }[reason]);
+  useLive.getState().showToast(reason === 'host-left' && wasPlace ? placeText(wasPlace).closed : { kicked: m.kicked, full: m.full, 'host-left': m.hostLeft, 'no-host': m.noHost, error: m.error }[reason]);
 }
 
 /**
- * Go to the cat café. It opens for friends the way the own room does (friends see it at once, clubs once
- * invited), and anyone already visiting comes along. A visit somewhere else ends first.
+ * Go to the cat café or the cinema. It opens for friends the way the own room does (friends see it at once,
+ * clubs once invited), and anyone already visiting comes along. A visit somewhere else ends first.
  */
-export function goCafe() {
+export function goPlace(p: Place) {
   const live = useLive.getState();
-  if (live.place === 'cafe') return;
+  if (live.place === p) return;
   if (live.net.role === 'guest') leaveRoom();
-  cafe = null;
+  delete fresh[p];
+  // the screen of the cinema goes dark for everybody when its owner walks out
+  if (live.place === 'cinema' && live.tv?.v) tvSet({ v: '' });
   // what was picked up in the own room stays there: the furniture panel closes on the way
-  useLive.setState({ place: 'cafe', ...(live.panel === 'edit' ? { panel: null, selectedItem: null, placing: null } : {}) });
-  if (net.session) pushLayout(cafeLayout(), true);
+  useLive.setState({ place: p, ...(live.panel === 'edit' ? { panel: null, selectedItem: null, placing: null } : {}) });
+  if (net.session) pushLayout(placeLayout(p), true);
   else {
-    cafeOwn = true;
+    placeOwn = true;
     openRoom();
   }
 }
+export const goCafe = () => goPlace('cafe');
 
-/** Back home from the café: the guests follow into the own room if it was open before, else everyone leaves. */
-export function leaveCafe() {
-  if (useLive.getState().place !== 'cafe') return;
-  if (cafeOwn) {
+/** Back home from a place: the guests follow into the own room if it was open before, else everyone leaves. */
+export function leavePlace() {
+  const live = useLive.getState();
+  if (!live.place) return;
+  if (placeOwn) {
     leaveRoom();
     return;
   }
+  if (live.tv?.v) tvSet({ v: '' });
+  delete fresh[live.place];
   useLive.setState({ place: null });
-  cafe = null;
   pushLayout(useApp.getState().room);
 }
+export const leaveCafe = leavePlace;
 
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 
@@ -465,9 +477,10 @@ export function pushLayout(room: RoomState, force = false) {
 
 /** Save a change to the room being arranged — the own room, or the own café while there — and show it to the guests. */
 export function saveRoom(room: RoomState) {
-  if (useLive.getState().place === 'cafe') {
-    const { voice: _, ...own } = { ...room, place: 'cafe' as const };
-    useApp.getState().setCafe(own);
+  const place = useLive.getState().place;
+  if (place) {
+    const { voice: _, ...own } = { ...room, place };
+    useApp.getState().setPlaceRoom(place, own);
     pushLayout(own, true);
     return;
   }
@@ -475,12 +488,13 @@ export function saveRoom(room: RoomState) {
   pushLayout(room);
 }
 
-/** The own café goes back to how it comes: the standard tables, sofa and cats. */
-export function resetCafe() {
-  useApp.getState().setCafe(null);
-  cafe = null;
-  if (useLive.getState().place === 'cafe') pushLayout(cafeLayout(), true);
+/** The own café or cinema goes back to how it comes. */
+export function resetPlace(p: Place) {
+  useApp.getState().setPlaceRoom(p, null);
+  delete fresh[p];
+  if (useLive.getState().place === p) pushLayout(placeLayout(p), true);
 }
+export const resetCafe = () => resetPlace('cafe');
 
 // handles for automated browser tests (tools/*.mjs): the café and the ready-made rooms
-(window as unknown as { __places: object }).__places = { goCafe, leaveCafe, cafeLayout, resetCafe, setVoice, sendFile, presetRoom, presets: PRESETS.map((p) => p.id), kinds: Object.keys(CATALOG) };
+(window as unknown as { __places: object }).__places = { goCafe, leaveCafe, goPlace, leavePlace, placeLayout, cafeLayout, resetCafe, setVoice, sendFile, presetRoom, presets: PRESETS.map((p) => p.id), kinds: Object.keys(CATALOG) };

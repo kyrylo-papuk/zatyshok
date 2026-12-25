@@ -3,8 +3,9 @@ import { player } from '../audio/player';
 import { game, resumeTimer, statusText } from '../game/controller';
 import { RoomEngine } from '../game/engine';
 import type { Place } from '../game/types';
-import { cafeLayout, pushSelf, saveRoom } from '../net';
+import { placeLayout, pushSelf, saveRoom } from '../net';
 import { useApp, useLive } from '../state/store';
+import { Tv } from './Tv';
 
 /**
  * The room itself: a canvas driven by RoomEngine, with name tags laid over it.
@@ -17,6 +18,7 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const hasGuestRoom = useLive((s) => !!s.guestRoom);
+  const cinema = useLive((s) => (visiting ? s.guestRoom?.place : place) === 'cinema');
   const shown = !visiting || hasGuestRoom;
   const peers = useLive((s) => s.peers);
   const panel = useLive((s) => s.panel);
@@ -51,7 +53,7 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
     if (!shown || !canvas.current || !overlay.current) return;
     const profile = useApp.getState().profile;
     // a visit can end a moment before this view is taken down: keep showing the last room until then
-    const current = () => (visiting ? useLive.getState().guestRoom : place ? cafeLayout() : useApp.getState().room);
+    const current = () => (visiting ? useLive.getState().guestRoom : place ? placeLayout(place) : useApp.getState().room);
     let last = current()!;
     const engine = new RoomEngine(
       canvas.current,
@@ -145,6 +147,7 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
       <div className="room" ref={holder}>
         <canvas ref={canvas} />
         <div className="overlay" ref={overlay} />
+        {cinema && shown && <Tv />}
       </div>
     </div>
   );

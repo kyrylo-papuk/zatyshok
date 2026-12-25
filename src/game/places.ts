@@ -1,7 +1,9 @@
 /**
- * Places away from home where friends meet. For now there is one: a cat café with a counter of cocoa and
+ * Places away from home where friends meet: a cat café and a cinema. The café has a counter of cocoa and
  * tea, a long table to study at together, little tables for two, a book corner with a sofa, and four cats
- * who live there. Its sign and menu are painted by the shell (paintPlace). Nobody can rearrange it.
+ * who live there. The cinema has a big screen where everybody watches the same video at the same moment
+ * (ui/Tv.tsx), poufs and bean bags in front of it, and a sofa at each side for those who would rather talk.
+ * The signs are painted by the shell (paintPlace). Only whoever opened a place can rearrange it.
  *
  * Why a café with books and cats: teenagers name cafés, libraries and youth spaces as the "third places"
  * where they meet friends outside home and school; a few minutes with an animal is known to calm people
@@ -9,7 +11,7 @@
  */
 import type { Lang } from '../state/store';
 import { back, front, it, on, overWindow, second, sill, third } from './presets';
-import type { Pet, RoomState } from './types';
+import type { Pet, Place, RoomState } from './types';
 
 const CATS: { fur: Pet['fur']; name: [string, string] }[] = [
   { fur: 'cream', name: ['Булочка', 'Bun'] },
@@ -91,3 +93,139 @@ export function cafeRoom(lang: Lang): RoomState {
     ],
   };
 }
+
+/**
+ * The cinema: the window is the screen. With no video on, it shows the view chosen for it (space at first).
+ * Poufs and bean bags have no back, so people on them sit facing the screen (engine: seatPos).
+ */
+export function cinemaRoom(lang: Lang): RoomState {
+  const wood = { wood: 'walnut' };
+  return {
+    v: 2,
+    place: 'cinema',
+    wall: 'navy',
+    wallStyle: 'stars',
+    floor: 'carpet_lilac',
+    window: 'dark',
+    curtains: 'terra',
+    view: 'space',
+    weather: 'clear',
+    pets: [{ id: 'cinema-cat-1', fur: 'orange', name: lang === 'uk' ? 'Попкорн' : 'Popcorn' }],
+    items: [
+      it('garland_warm_l', ...overWindow),
+      it('speaker_tall', 54, back),
+      it('speaker_tall', 254, back),
+      it('rug_rect_l', 110, 152, { fabric: 'navy' }),
+      // in front of the screen: five poufs, three bean bags, four more poufs
+      ...[96, 122, 148, 174, 200].map((x) => it('pouf', x, second, { fabric: 'terra' })),
+      ...[100, 147, 194].map((x, i) => it('beanbag', x, third, { fabric: ['mustard', 'rose', 'teal'][i] })),
+      ...[109, 135, 173, 199].map((x) => it('pouf', x, front, { fabric: 'lavender' })),
+      // at the sides: sofas to talk on, a low table with cocoa, a lamp, a tree, an arcade machine
+      it('sofa_three', 4, third, { ...wood, fabric: 'terra' }),
+      it('table_low', 24, front, wood),
+      it('cup', 28, on('table_low', front)),
+      it('cup', 36, on('table_low', front)),
+      it('lamp_floor_b', 62, second, { on: true }),
+      it('arcade', 268, back),
+      it('plant_tree', 298, back),
+      it('sofa_two', 266, third, { ...wood, fabric: 'terra' }),
+    ],
+  };
+}
+
+export const placeRoom = (place: Place, lang: Lang): RoomState => (place === 'cinema' ? cinemaRoom(lang) : cafeRoom(lang));
+
+/** How a place is called in the texts of the app. */
+export interface PlaceText {
+  name: string;
+  /** Title of the panel where its owner arranges it. */
+  my: string;
+  /** "…is ___" */
+  at: string;
+  /** "…goes ___" */
+  to: string;
+  emoji: string;
+  /** Tooltip of the button that leads there. */
+  title: string;
+  lead: string;
+  mine: string;
+  guestNote: string;
+  closed: string;
+  welcome(n: string): string;
+  standard: string;
+  resetAsk: string;
+  resetDone: string;
+}
+
+export const PLACES: Record<Place, { icon: 'coffee' | 'video'; uk: PlaceText; en: PlaceText }> = {
+  cafe: {
+    icon: 'coffee',
+    uk: {
+      name: 'Котокафе',
+      my: 'Моє котокафе',
+      at: 'у котокафе',
+      to: 'в котокафе',
+      emoji: '☕',
+      title: 'Піти в котокафе — місце, де можна зустрітися з друзями',
+      lead: 'Котокафе — місце поза домом, де можна побути разом із друзями: какао й чай, великий стіл, щоб учитися разом, куточок із книжками й четверо котиків. Воно відчиняється для друзів так само, як твоя кімната.',
+      mine: 'Це твоє котокафе. Столи, стільці й усе інше тут переставляєш тільки ти — гості бачать зміни одразу, але самі нічого рухати не можуть.',
+      guestNote: 'Тут можна вчитися за спільним столом, читати чи просто погладити котиків.',
+      closed: 'Котокафе зачинилося — ти знову вдома.',
+      welcome: (n) => `Ласкаво просимо в котокафе! Тут ${n} ☕ Котиків можна погладити.`,
+      standard: 'Повернути стандартне котокафе',
+      resetAsk: 'Прибрати всі зміни й повернути котокафе таким, яким воно було спочатку?',
+      resetDone: 'Котокафе знову стандартне.',
+    },
+    en: {
+      name: 'Cat café',
+      my: 'My cat café',
+      at: 'at the cat café',
+      to: 'to the cat café',
+      emoji: '☕',
+      title: 'Go to the cat café — a place to meet your friends',
+      lead: 'The cat café is a place outside home to spend time with friends: cocoa and tea, a big table to study together, a book corner and four cats. It opens for friends the same way your room does.',
+      mine: 'This is your cat café. Only you move the tables, chairs and everything else here — guests see the changes at once but cannot move anything themselves.',
+      guestNote: 'Study at the big table, read, or just stroke the cats.',
+      closed: 'The cat café closed — you are back home.',
+      welcome: (n) => `Welcome to the cat café! ${n} is here ☕ You can stroke the cats.`,
+      standard: 'Restore the standard café',
+      resetAsk: 'Remove all changes and bring the café back to how it was at first?',
+      resetDone: 'The café is standard again.',
+    },
+  },
+  cinema: {
+    icon: 'video',
+    uk: {
+      name: 'Кінозал',
+      my: 'Мій кінозал',
+      at: 'у кінозалі',
+      to: 'в кінозал',
+      emoji: '🎬',
+      title: 'Піти в кінозал — дивитися відео разом із друзями',
+      lead: 'Кінозал — місце, де можна разом дивитися відео з YouTube на великому екрані: воно йде для всіх одночасно, а пауза й перемотування спільні. Сідайте на пуфи, пишіть у чат і вмикайте дзвінок, щоб чути одне одного.',
+      mine: 'Це твій кінозал. Пуфи, дивани й усе інше тут переставляєш тільки ти — гості бачать зміни одразу, але самі нічого рухати не можуть.',
+      guestNote: 'Сідай на пуф чи диван. Відео на екрані йде для всіх одночасно, і керувати ним можуть усі в залі.',
+      closed: 'Кінозал зачинився — ти знову вдома.',
+      welcome: (n) => `Ласкаво просимо в кінозал! Тут ${n} 🎬 Сідай на пуф — дивимося разом.`,
+      standard: 'Повернути стандартний кінозал',
+      resetAsk: 'Прибрати всі зміни й повернути кінозал таким, яким він був спочатку?',
+      resetDone: 'Кінозал знову стандартний.',
+    },
+    en: {
+      name: 'Cinema',
+      my: 'My cinema',
+      at: 'in the cinema',
+      to: 'to the cinema',
+      emoji: '🎬',
+      title: 'Go to the cinema — watch videos together with friends',
+      lead: 'The cinema is a place to watch YouTube videos together on a big screen: it plays for everybody at the same moment, and pausing and seeking are shared. Sit down on the poufs, write in the chat and start a call to hear each other.',
+      mine: 'This is your cinema. Only you move the poufs, sofas and everything else here — guests see the changes at once but cannot move anything themselves.',
+      guestNote: 'Sit down on a pouf or a sofa. The video plays for everybody at the same moment, and everybody here can control it.',
+      closed: 'The cinema closed — you are back home.',
+      welcome: (n) => `Welcome to the cinema! ${n} is here 🎬 Take a pouf — we watch together.`,
+      standard: 'Restore the standard cinema',
+      resetAsk: 'Remove all changes and bring the cinema back to how it was at first?',
+      resetDone: 'The cinema is standard again.',
+    },
+  },
+};

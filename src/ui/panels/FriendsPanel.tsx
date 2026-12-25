@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { pick, useLang, useTr } from '../../i18n';
-import { goCafe, inviteLink, kick, leaveCafe, leaveRoom, newInvite, openRoom, setVoice, visit } from '../../net';
+import { PLACES, type PlaceText } from '../../game/places';
+import type { Place } from '../../game/types';
+import { goPlace, inviteLink, kick, leavePlace, leaveRoom, newInvite, openRoom, setVoice, visit } from '../../net';
 import { isDiscordHook, postToDiscord, voiceLink, VOICE_NAMES } from '../../net/links';
 import { MAX_PEOPLE } from '../../net/trystero';
+import { configured as googleReady, createMeet } from '../../google';
 import { INTEREST } from '../../social/interests';
 import { useApp, useLive, type ClubMember } from '../../state/store';
 import { AvatarPic, Btn, Card, Icon, Panel, Seg } from '../kit';
@@ -16,22 +19,19 @@ const L = {
     tabFriends: 'Друзі',
     tabVisits: 'Кімната',
     tabClubs: 'Клуби',
-    tabCafe: 'Котокафе',
-    cafeLead:
-      'Котокафе — місце поза домом, де можна побути з друзями: какао й чай, великий стіл, щоб учитися разом, книжковий куточок і четверо котиків. Котокафе відчиняється для друзів так само, як твоя кімната.',
-    cafeGo: 'Піти в котокафе',
-    cafeVisitNote: 'Зараз ти в гостях: щоб піти в котокафе, спершу повернешся додому.',
-    cafeHere: 'Ти в котокафе 🐈',
-    cafeHostNote: 'Друзі бачать, що ти в котокафе, і можуть приєднатися. Ще можна надіслати їм посилання.',
-    cafeGuestNote: 'Тут можна вчитися за спільним столом, читати чи просто погладити котиків.',
+    placeGo: (p: PlaceText) => `Піти ${p.to}`,
+    placeVisitNote: (p: PlaceText) => `Зараз ти в гостях: щоб піти ${p.to}, спершу повернешся додому.`,
+    placeHere: (p: PlaceText) => `Ти ${p.at} ${p.emoji}`,
+    placeHostNote: (p: PlaceText) => `Друзі бачать, що ти ${p.at}, і можуть приєднатися. Ще можна надіслати їм посилання.`,
     cafeHome: 'Додому',
-    cafeArrange: 'Облаштувати котокафе',
-    cafeArrangeNote: 'Це твоє котокафе: столи, стільці й усе інше тут переставляєш тільки ти.',
-    cafeGuestRule: 'Меблі тут переставляє тільки той, хто відкрив котокафе.',
+    placeArrange: (p: PlaceText) => `Облаштувати ${p.name.toLowerCase()}`,
+    placeGuestRule: (p: PlaceText) => `Меблі тут переставляє тільки той, хто відкрив ${p.name.toLowerCase()}.`,
     extras: 'Голос і Discord',
     voiceLabel: 'Посилання на голосовий чат',
-    voiceHint: `Підійде ${VOICE_NAMES.join(', ')}. Усі, хто в кімнаті чи котокафе, побачать кнопку «Голос».`,
+    voiceHint: `Підійде ${VOICE_NAMES.join(', ')}. Усі, хто в кімнаті, котокафе чи кінозалі, побачать кнопку «Голос».`,
     voiceSave: 'Зберегти',
+    meetNew: 'Створити зустріч Google Meet',
+    meetFailed: 'Не вдалося створити зустріч. Можна створити її на meet.google.com і вставити посилання сюди.',
     voiceBad: 'Це не схоже на посилання одного з цих сервісів.',
     voiceSaved: (n: string) => `Готово: у кімнаті зʼявилася кнопка «Голос у ${n}».`,
     voiceOpen: 'Відкрити',
@@ -42,19 +42,19 @@ const L = {
     hookBad: 'Це не схоже на вебхук Discord.',
     hookSaved: 'Вебхук збережено ✓',
     hookSend: 'Покликати в Discord',
-    hookNeedsOpen: 'Запрошення можна надіслати, коли кімнату чи котокафе відкрито.',
+    hookNeedsOpen: 'Запрошення можна надіслати, коли кімнату, котокафе чи кінозал відкрито.',
     hookOk: 'Запрошення надіслано в Discord.',
     hookMaybe: 'Запрошення відправлено, але Discord не відповів. Перевір канал.',
     hookFailed: 'Не вдалося надіслати в Discord. Перевір вебхук.',
     inviteRoom: (n: string, link: string) => `${n} кличе до своєї кімнати в «Затишку» — повчимося разом? ${link}`,
-    inviteCafe: (n: string, link: string) => `${n} кличе в котокафе в «Затишку» ☕ ${link}`,
-    cafeFriends: 'Друзі в котокафе',
-    cafeNobody: 'Зараз нікого з друзів у котокафе немає. Відчини його — друзі побачать це й зможуть прийти.',
+    invitePlace: (p: PlaceText, n: string, link: string) => `${n} кличе ${p.to} в «Затишку» ${p.emoji} ${link}`,
+    placeFriends: (p: PlaceText) => `Друзі ${p.at}`,
+    placeNobody: (p: PlaceText) => `Зараз нікого з друзів ${p.at} немає. Відчини його — друзі побачать це й зможуть прийти.`,
     cafeJoin: 'Приєднатися',
     cafeThere: 'ти тут',
-    cafeSafe: 'Котокафе бачать тільки твої друзі, клуби, які ти покличеш, і ті, кому ти надішлеш посилання, — так само, як твою кімнату.',
-    cafeLink: 'Запрошення в котокафе',
-    cafeWho: (n: number) => `Зараз у котокафе: ${n} з ${MAX_PEOPLE}`,
+    placeSafe: (p: PlaceText) => `${p.name} бачать тільки твої друзі, клуби, які ти покличеш, і ті, кому ти надішлеш посилання, — так само, як твою кімнату.`,
+    placeLink: (p: PlaceText) => `Запрошення ${p.to}`,
+    placeWho: (p: PlaceText, n: number) => `Зараз ${p.at}: ${n} з ${MAX_PEOPLE}`,
     lead: 'Поклич друзів у свою кімнату, щоб повчитися чи відпочити разом. Усі бачать персонажів одне одного й можуть писати в чат.',
     open: 'Відкрити кімнату для друзів',
     visitTitle: 'Зайти до друга',
@@ -92,22 +92,19 @@ const L = {
     tabFriends: 'Friends',
     tabVisits: 'Room',
     tabClubs: 'Clubs',
-    tabCafe: 'Cat café',
-    cafeLead:
-      'The cat café is a place outside home to spend time with friends: cocoa and tea, a big table to study together, a book corner and four cats. It opens for friends the same way your room does.',
-    cafeGo: 'Go to the cat café',
-    cafeVisitNote: 'You are visiting someone now: going to the café takes you home first.',
-    cafeHere: 'You are in the cat café 🐈',
-    cafeHostNote: 'Friends see that you are in the café and can join. You can also send them the link.',
-    cafeGuestNote: 'Study at the big table, read, or just stroke the cats.',
+    placeGo: (p: PlaceText) => `Go ${p.to}`,
+    placeVisitNote: (p: PlaceText) => `You are visiting someone now: going ${p.to} takes you home first.`,
+    placeHere: (p: PlaceText) => `You are ${p.at} ${p.emoji}`,
+    placeHostNote: (p: PlaceText) => `Friends see that you are ${p.at} and can join. You can also send them the link.`,
     cafeHome: 'Go home',
-    cafeArrange: 'Arrange the café',
-    cafeArrangeNote: 'This is your café: only you move the tables, chairs and everything else here.',
-    cafeGuestRule: 'Only the one who opened the café moves the furniture here.',
+    placeArrange: (p: PlaceText) => `Arrange the ${p.name.toLowerCase()}`,
+    placeGuestRule: (p: PlaceText) => `Only the one who opened the ${p.name.toLowerCase()} moves the furniture here.`,
     extras: 'Voice & Discord',
     voiceLabel: 'Link to a voice chat',
-    voiceHint: `${VOICE_NAMES.join(', ')} will do. Everybody in the room or café gets a “Voice” button.`,
+    voiceHint: `${VOICE_NAMES.join(', ')} will do. Everybody in the room, café or cinema gets a “Voice” button.`,
     voiceSave: 'Save',
+    meetNew: 'Create a Google Meet call',
+    meetFailed: 'Could not create the call. You can create one at meet.google.com and paste its link here.',
     voiceBad: 'That does not look like a link of one of these services.',
     voiceSaved: (n: string) => `Done: the room now has a “Voice in ${n}” button.`,
     voiceOpen: 'Open',
@@ -118,19 +115,19 @@ const L = {
     hookBad: 'That does not look like a Discord webhook.',
     hookSaved: 'Webhook saved ✓',
     hookSend: 'Invite in Discord',
-    hookNeedsOpen: 'The invitation can be sent while the room or the café is open.',
+    hookNeedsOpen: 'The invitation can be sent while the room, the café or the cinema is open.',
     hookOk: 'The invitation was posted to Discord.',
     hookMaybe: 'The invitation was sent, but Discord did not answer. Check the channel.',
     hookFailed: 'Could not post to Discord. Check the webhook.',
     inviteRoom: (n: string, link: string) => `${n} invites you to their room in Zatyshok — shall we study together? ${link}`,
-    inviteCafe: (n: string, link: string) => `${n} invites you to the cat café in Zatyshok ☕ ${link}`,
-    cafeFriends: 'Friends in the café',
-    cafeNobody: 'None of your friends are in the café right now. Open it and friends will see and can come.',
+    invitePlace: (p: PlaceText, n: string, link: string) => `${n} invites you ${p.to} in Zatyshok ${p.emoji} ${link}`,
+    placeFriends: (p: PlaceText) => `Friends ${p.at}`,
+    placeNobody: (p: PlaceText) => `None of your friends are ${p.at} right now. Open it and friends will see and can come.`,
     cafeJoin: 'Join',
     cafeThere: 'you are here',
-    cafeSafe: 'Only your friends, clubs you invite and people you send the link to can see the café, just like your room.',
-    cafeLink: 'Café invite',
-    cafeWho: (n: number) => `In the café now: ${n} of ${MAX_PEOPLE}`,
+    placeSafe: (p: PlaceText) => `Only your friends, clubs you invite and people you send the link to can see the ${p.name.toLowerCase()}, just like your room.`,
+    placeLink: (p: PlaceText) => `Invite ${p.to}`,
+    placeWho: (p: PlaceText, n: number) => `${p.at[0].toUpperCase() + p.at.slice(1)} now: ${n} of ${MAX_PEOPLE}`,
     lead: 'Invite friends to your room to study or rest together. Everyone sees each other’s characters and can use the chat.',
     open: 'Open my room to friends',
     visitTitle: 'Visit a friend',
@@ -180,8 +177,11 @@ function Likes({ ids }: { ids?: string[] }) {
   );
 }
 
+const PLACE_TABS: Place[] = ['cafe', 'cinema'];
+
 export function FriendsPanel() {
   const t = useTr(L);
+  const lang = useLang();
   const tab = useLive((s) => s.friendsTab);
   return (
     <Panel title={t.title} icon="users">
@@ -191,67 +191,69 @@ export function FriendsPanel() {
         options={[
           { value: 'friends' as const, label: t.tabFriends },
           { value: 'room' as const, label: t.tabVisits },
-          { value: 'cafe' as const, label: t.tabCafe },
+          ...PLACE_TABS.map((p) => ({ value: p, label: PLACES[p][lang].name })),
           { value: 'clubs' as const, label: t.tabClubs },
         ]}
       />
-      {tab === 'clubs' ? <ClubsSection /> : tab === 'room' ? <Visits /> : tab === 'cafe' ? <Cafe /> : <FriendsSection />}
+      {tab === 'clubs' ? <ClubsSection /> : tab === 'room' ? <Visits /> : tab === 'cafe' || tab === 'cinema' ? <PlaceTab id={tab} key={tab} /> : <FriendsSection />}
     </Panel>
   );
 }
 
-/** Friends and club members who opened the café, one row per café. */
-function useCafes(): ClubMember[] {
+/** Friends and club members who opened this place, one row for each. */
+function usePlaces(id: Place): ClubMember[] {
   const friends = useLive((s) => s.friendsOnline);
   const clubs = useLive((s) => s.clubPeople);
   const seen = new Set<string>();
   const out: ClubMember[] = [];
   for (const m of [...Object.values(friends), ...Object.values(clubs).flatMap((c) => Object.values(c))]) {
-    if (m.place !== 'cafe' || !m.room || seen.has(m.room)) continue;
+    if (m.place !== id || !m.room || seen.has(m.room)) continue;
     seen.add(m.room);
     out.push(m);
   }
   return out;
 }
 
-/** The cat café: go there, see which friends are there, and join them. */
-function Cafe() {
+/** A meeting place (the cat café, the cinema): go there, see which friends are there, and join them. */
+function PlaceTab({ id }: { id: Place }) {
   const t = useTr(L);
+  const P = PLACES[id][useLang()];
+  const icon = PLACES[id].icon;
   const net = useLive((s) => s.net);
   const place = useLive((s) => s.place);
-  const guestCafe = useLive((s) => s.guestRoom?.place === 'cafe');
-  const cafes = useCafes();
-  const here = place === 'cafe' || (net.role === 'guest' && guestCafe);
-  const visiting = net.role === 'guest' && !guestCafe;
+  const guestHere = useLive((s) => s.guestRoom?.place === id);
+  const cafes = usePlaces(id);
+  const here = place === id || (net.role === 'guest' && guestHere);
+  const visiting = net.role === 'guest' && !guestHere;
   return (
     <>
-      <img className="cafe-pic" src={import.meta.env.BASE_URL + 'assets/presets/cafe.png'} alt="" width={320} height={160} />
+      <img className="cafe-pic" src={import.meta.env.BASE_URL + `assets/presets/${id}.png`} alt="" width={320} height={160} />
       {here ? (
         <>
-          <p className="muted">{place === 'cafe' ? t.cafeHostNote : t.cafeGuestNote}</p>
-          {place === 'cafe' ? (
+          <p className="muted">{place === id ? t.placeHostNote(P) : P.guestNote}</p>
+          {place === id ? (
             <Card tone="good">
-              <p style={{ marginTop: 0 }}>{t.cafeArrangeNote}</p>
+              <p style={{ marginTop: 0 }}>{P.mine}</p>
               <Btn small icon="sofa" onClick={() => useLive.getState().openPanel('edit')}>
-                {t.cafeArrange}
+                {t.placeArrange(P)}
               </Btn>
             </Card>
           ) : (
-            <p className="muted small">{t.cafeGuestRule}</p>
+            <p className="muted small">{t.placeGuestRule(P)}</p>
           )}
           <Visits />
         </>
       ) : (
         <>
-          <p>{t.cafeLead}</p>
-          <Btn kind="primary" icon="coffee" block onClick={goCafe}>
-            {t.cafeGo}
+          <p>{P.lead}</p>
+          <Btn kind="primary" icon={icon} block onClick={() => goPlace(id)}>
+            {t.placeGo(P)}
           </Btn>
-          {visiting && <p className="muted small">{t.cafeVisitNote}</p>}
+          {visiting && <p className="muted small">{t.placeVisitNote(P)}</p>}
         </>
       )}
       {!here && (
-        <Card title={t.cafeFriends}>
+        <Card title={t.placeFriends(P)}>
           <div className="col">
             {cafes.map((m) => (
               <div className="row nowrap club-member" key={m.room}>
@@ -262,20 +264,20 @@ function Cafe() {
                 {net.role === 'guest' && net.code === m.room ? (
                   <span className="muted small">{t.cafeThere}</span>
                 ) : (
-                  <Btn small kind="primary" icon="coffee" onClick={() => visit(m.room)}>
+                  <Btn small kind="primary" icon={icon} onClick={() => visit(m.room)}>
                     {t.cafeJoin}
                   </Btn>
                 )}
               </div>
             ))}
-            {!cafes.length && <span className="muted small">{t.cafeNobody}</span>}
+            {!cafes.length && <span className="muted small">{t.placeNobody(P)}</span>}
           </div>
         </Card>
       )}
       {!here && (
         <div className="row nowrap small" style={{ alignItems: 'flex-start' }}>
           <Icon name="shield" />
-          <span className="grow muted">{t.cafeSafe}</span>
+          <span className="grow muted">{t.placeSafe(P)}</span>
         </div>
       )}
     </>
@@ -286,8 +288,9 @@ function Cafe() {
  * For the owner of a room: a link to a voice call (everybody in the room gets a button for it) and a Discord
  * webhook to post the invitation with. `link` is the invitation while the room is open, else ''.
  */
-function Extras({ link, cafe }: { link: string; cafe: boolean }) {
+function Extras({ link, place }: { link: string; place: Place | null }) {
   const t = useTr(L);
+  const lang = useLang();
   const nick = useApp((s) => s.profile.nick);
   const voice = voiceLink(useApp((s) => s.voiceLink));
   const hook = useApp((s) => s.discordHook);
@@ -295,9 +298,14 @@ function Extras({ link, cafe }: { link: string; cafe: boolean }) {
   const [h, setH] = useState('');
   const [busy, setBusy] = useState(false);
   const toast = useLive.getState().showToast;
+  const newMeet = async () => {
+    const url = await createMeet();
+    if (url && setVoice(url)) toast(t.voiceSaved('Google Meet'));
+    else toast(t.meetFailed);
+  };
   const post = async () => {
     setBusy(true);
-    const how = await postToDiscord(hook, (cafe ? t.inviteCafe : t.inviteRoom)(nick, link));
+    const how = await postToDiscord(hook, place ? t.invitePlace(PLACES[place][lang], nick, link) : t.inviteRoom(nick, link));
     setBusy(false);
     toast(how === 'ok' ? t.hookOk : how === 'sent' ? t.hookMaybe : t.hookFailed);
   };
@@ -338,6 +346,11 @@ function Extras({ link, cafe }: { link: string; cafe: boolean }) {
               {t.voiceSave}
             </Btn>
           </form>
+        )}
+        {!voice && googleReady() && (
+          <Btn small icon="video" className="meet-new" onClick={() => void newMeet()}>
+            {t.meetNew}
+          </Btn>
         )}
         <span className="muted small">{t.voiceHint}</span>
 
@@ -385,8 +398,9 @@ function Visits() {
   const [code, setCode] = useState('');
   const toast = useLive.getState().showToast;
   const place = useLive((s) => s.place);
-  const guestCafe = useLive((s) => s.guestRoom?.place === 'cafe');
-  const cafe = place === 'cafe' || (net.role === 'guest' && guestCafe);
+  const guestPlace = useLive((s) => s.guestRoom?.place ?? null);
+  const where = place ?? (net.role === 'guest' ? guestPlace : null);
+  const P = where ? PLACES[where][useLang()] : null;
   const link = net.role === 'host' && net.code ? inviteLink(net.code) : '';
   const ids = Object.keys(peers);
 
@@ -394,7 +408,7 @@ function Visits() {
     if (await copyText(link)) toast(t.copied);
     else (document.getElementById('invite-link') as HTMLInputElement | null)?.select();
   };
-  const send = () => void share({ title: 'Затишок', text: (cafe ? t.inviteCafe : t.inviteRoom)(me.nick, '').trim(), url: link });
+  const send = () => void share({ title: 'Затишок', text: (P ? t.invitePlace(P, me.nick, '') : t.inviteRoom(me.nick, '')).trim(), url: link });
 
   return (
     <>
@@ -419,7 +433,7 @@ function Visits() {
               </Btn>
             </form>
           </Card>
-          <Extras link="" cafe={false} />
+          <Extras link="" place={null} />
         </>
       )}
 
@@ -433,7 +447,7 @@ function Visits() {
       {net.status === 'open' && (
         <>
           {net.role === 'host' ? (
-            <Card title={cafe ? t.cafeLink : t.yourLink} tone="warm">
+            <Card title={P ? t.placeLink(P) : t.yourLink} tone="warm">
               <div className="row nowrap">
                 <input id="invite-link" className="nes-input grow" readOnly value={link} onFocus={(e) => e.target.select()} />
                 <Btn kind="primary" icon="copy" onClick={copy}>
@@ -451,13 +465,13 @@ function Visits() {
             </Card>
           ) : (
             <Card tone="warm">
-              <b>{cafe ? t.cafeHere : t.visiting}</b>
+              <b>{P ? t.placeHere(P) : t.visiting}</b>
             </Card>
           )}
 
-          {net.role === 'host' && <Extras link={link} cafe={!!cafe} />}
+          {net.role === 'host' && <Extras link={link} place={where} />}
 
-          <Card title={cafe ? t.cafeWho(ids.length + 1) : t.who(ids.length + 1)}>
+          <Card title={P ? t.placeWho(P, ids.length + 1) : t.who(ids.length + 1)}>
             <div className="col">
               <div className="row nowrap">
                 <AvatarPic id={me.avatar} size={40} />
@@ -491,8 +505,8 @@ function Visits() {
             </div>
           </Card>
 
-          {net.role === 'host' && place === 'cafe' ? (
-            <Btn kind="primary" icon="home" block onClick={leaveCafe}>
+          {net.role === 'host' && place ? (
+            <Btn kind="primary" icon="home" block onClick={leavePlace}>
               {t.cafeHome}
             </Btn>
           ) : net.role === 'host' ? (

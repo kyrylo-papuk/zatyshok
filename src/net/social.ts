@@ -1,8 +1,10 @@
-import type { Status } from '../game/types';
+import { PLACES } from '../game/places';
+import { PLACE_IDS, type Place, type Status } from '../game/types';
 import { getLang } from '../i18n';
 import { cleanInterests, INTEREST, INTERESTS } from '../social/interests';
 import { MAX_PENDING, useApp, useLive, type Club, type ClubMember, type Friend } from '../state/store';
 import { AVATARS, cleanNick, cleanText, RateLimit, STATUSES } from './safety';
+import { TURN } from './trystero';
 
 /**
  * Friends and clubs. Each friendship and each club has its own small meeting place ("lobby") that only
@@ -58,7 +60,7 @@ function cleanWire(raw: unknown): Wire | null {
     interests: cleanInterests(r.interests),
     status: STATUSES.includes(r.status as Status) ? (r.status as Status) : 'idle',
     room: typeof r.room === 'string' && ROOM_CODE.test(r.room) ? r.room : '',
-    ...(r.place === 'cafe' ? { place: 'cafe' as const } : {}),
+    ...(PLACE_IDS.includes(r.place as Place) ? { place: r.place as Place } : {}),
     inv: r.inv === true,
     used: r.used === true,
   };
@@ -91,13 +93,13 @@ const TXT = {
   uk: {
     friends: (n: string) => `${n} тепер у твоїх друзях 🙂`,
     opened: (n: string) => `${n} відчиняє кімнату — можна зайти в гості`,
-    cafe: (n: string) => `${n} у котокафе — приєднуйся ☕`,
+    place: (n: string, p: Place) => `${n} ${PLACES[p].uk.at} — приєднуйся ${PLACES[p].uk.emoji}`,
     used: 'Це запрошення в друзі вже використали. Попроси нове посилання.',
   },
   en: {
     friends: (n: string) => `${n} is now your friend 🙂`,
     opened: (n: string) => `${n} opened their room — you can visit`,
-    cafe: (n: string) => `${n} is at the cat café — come along ☕`,
+    place: (n: string, p: Place) => `${n} is ${PLACES[p].en.at} — come along ${PLACES[p].en.emoji}`,
     used: 'This friend invite has already been used. Ask for a new link.',
   },
 };
@@ -128,7 +130,7 @@ function heard(kind: Kind, code: string, who: string, w: Wire): boolean {
     fixed = true;
   } else if (f.nick !== m.nick || f.avatar !== m.avatar) useApp.getState().updateFriend(code, { nick: m.nick, avatar: m.avatar });
   const before = live.friendsOnline[code];
-  if (m.room && (m.room !== before?.room || m.place !== before?.place)) live.showToast(m.place === 'cafe' ? t.cafe(m.nick) : t.opened(m.nick));
+  if (m.room && (m.room !== before?.room || m.place !== before?.place)) live.showToast(m.place ? t.place(m.nick, m.place) : t.opened(m.nick));
   useLive.setState({ friendsOnline: { ...useLive.getState().friendsOnline, [code]: m } });
   return fixed;
 }
@@ -156,7 +158,7 @@ function trysteroLobby(kind: Kind, code: string): Lobby {
   void (async () => {
     const { joinRoom } = await import('trystero');
     if (done) return;
-    const room = joinRoom({ appId: APP_ID, maxUsers: kind === 'club' ? 30 : 6, identity: 'local' }, (kind === 'club' ? 'club-' : 'pair-') + code);
+    const room = joinRoom({ appId: APP_ID, maxUsers: kind === 'club' ? 30 : 6, identity: 'local', ...TURN }, (kind === 'club' ? 'club-' : 'pair-') + code);
     leaveRoom = () => void room.leave().catch(() => undefined);
     if (done) return leaveRoom();
     room.onError((e) => console.warn('[zatyshok] lobby:', e.code, e.message));

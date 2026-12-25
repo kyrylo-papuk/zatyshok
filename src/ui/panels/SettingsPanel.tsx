@@ -5,6 +5,7 @@ import { leaveRoom, pushLayout } from '../../net';
 import { cleanNick, MAX_NICK } from '../../net/safety';
 import { useApp, useLive, type AgeGroup } from '../../state/store';
 import { AvatarPic, Btn, Card, cx, Panel, Seg } from '../kit';
+import { GoogleAccountCard } from './GoogleCards';
 
 const L = {
   uk: {
@@ -134,6 +135,8 @@ export function SettingsPanel() {
           ]}
         />
       </Card>
+
+      <GoogleAccountCard />
 
       <Card title={t.life}>
         <label className="check-row">

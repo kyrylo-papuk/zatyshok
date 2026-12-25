@@ -28,11 +28,11 @@ await page.reload();
 await page.waitForFunction(() => window.__places && window.__game?.engine);
 await page.waitForTimeout(800);
 
-const ids = args.only ? args.only.split(',') : [...(await page.evaluate(() => window.__places.presets)), 'cafe'];
+const ids = args.only ? args.only.split(',') : [...(await page.evaluate(() => window.__places.presets)), 'cafe', 'cinema'];
 for (const id of ids) {
   await page.evaluate((id) => {
     const app = window.__stores.app.getState();
-    const room = id === 'cafe' ? window.__places.cafeLayout() : window.__places.presetRoom(id, app.room);
+    const room = id === 'cafe' || id === 'cinema' ? window.__places.placeLayout(id) : window.__places.presetRoom(id, app.room);
     app.setRoom({ ...room, weather: 'clear' });
   }, id);
   await page.waitForTimeout(Number(args.wait ?? 1500));
