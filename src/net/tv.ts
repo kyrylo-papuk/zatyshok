@@ -6,9 +6,14 @@
  * owner of the room says the state again, so that whoever comes late (or missed a message) catches up, and
  * two changes made at the same moment settle on the owner's.
  *
+ * Screens: up to four people may show their own screen there at once. Who shows one is said in a small message
+ * (repeated every few seconds, for those who come late); the picture itself goes as a media stream straight from
+ * browser to browser.
+ *
  * Pointers: while more than one person is in a cinema, each browser tells the others where its pointer is,
  * about twenty times a second, straight from browser to browser. Nothing of this is stored anywhere.
  */
+import { create } from 'zustand';
 import { useApp, useLive, type TvState } from '../state/store';
 import { net } from './index';
 import { RateLimit } from './safety';
@@ -142,9 +147,124 @@ export function sendPointer(onScreen: boolean, x: number, y: number) {
   }, Math.max(0, 50 - (performance.now() - curSent)));
 }
 
+// ---------------------------------------------------------------- shown screens
+
+/** A screen somebody shows; `id` is '' for the own one. The picture may come a moment after the word about it. */
+export interface Share {
+  id: string;
+  since: number;
+  stream: MediaStream | null;
+}
+export const MAX_SHARES = 4;
+/** The screens on show, the earliest first. */
+export const useShares = create<{ list: Share[] }>(() => ({ list: [] }));
+/** Can this browser show its screen (phones cannot)? */
+export const canShare = () => !!navigator.mediaDevices?.getDisplayMedia;
+
+const FULL = { uk: 'Уже показують чотири екрани. Спробуй, коли хтось закінчить.', en: 'Four screens are shown already. Try again when somebody stops.' };
+let mine: { stream: MediaStream; since: number } | null = null;
+const said = new Map<string, { since: number; at: number }>();
+const streams = new Map<string, MediaStream>();
+const scrLimits = new Map<string, RateLimit>();
+const tellFull = () => useLive.getState().showToast(FULL[useApp.getState().lang]);
+
+/** Works the list out again: people who left or fell silent drop off; the earliest four stay. */
+function publish() {
+  const peers = useLive.getState().peers;
+  const now = Date.now();
+  const all: Share[] = [];
+  for (const [id, s] of said) {
+    if (peers[id] && now - s.at < 10_000) all.push({ id, since: s.since, stream: streams.get(id) ?? null });
+    else {
+      said.delete(id);
+      streams.delete(id);
+    }
+  }
+  if (mine) all.push({ id: '', since: mine.since, stream: mine.stream });
+  all.sort((a, b) => a.since - b.since || a.id.localeCompare(b.id));
+  // two people started at the same moment and this one came fifth: it gives way, the same on every screen
+  if (mine && all.findIndex((s) => !s.id) >= MAX_SHARES) {
+    stopShare();
+    return tellFull();
+  }
+  const list = all.slice(0, MAX_SHARES);
+  const cur = useShares.getState().list;
+  if (list.length !== cur.length || list.some((s, i) => s.id !== cur[i].id || s.since !== cur[i].since || s.stream !== cur[i].stream)) useShares.setState({ list });
+}
+
+/** Show the own screen to everybody in the room. Call it from a button press: the browser asks what to show. */
+export async function startShare(): Promise<boolean> {
+  if (mine) return true;
+  const full = () => useShares.getState().list.length >= MAX_SHARES;
+  if (!canShare()) return false;
+  if (full()) return tellFull(), false;
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 15 } }, audio: true });
+  } catch {
+    // the person closed the browser's window, or the browser refused
+    return false;
+  }
+  if (mine || full()) {
+    stream.getTracks().forEach((t) => t.stop());
+    if (!mine) tellFull();
+    return !!mine;
+  }
+  mine = { stream, since: Date.now() };
+  // the browser's own "stop sharing" bar
+  stream.getVideoTracks()[0]?.addEventListener('ended', stopShare);
+  net.session?.shareStream(stream);
+  net.session?.sendExtra('scr', JSON.stringify([1, mine.since]));
+  publish();
+  return true;
+}
+
+export function stopShare() {
+  if (!mine) return;
+  const { stream } = mine;
+  mine = null;
+  stream.getTracks().forEach((t) => t.stop());
+  net.session?.shareStream(null);
+  net.session?.sendExtra('scr', '[0]');
+  publish();
+}
+
+function heardScr(from: string, raw: unknown) {
+  if (!limit(scrLimits, from, 8, 5000) || typeof raw !== 'string' || raw.length > 40) return;
+  let a: unknown;
+  try {
+    a = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!Array.isArray(a) || !useLive.getState().peers[from]) return;
+  const [on, since] = a as unknown[];
+  if (on !== 1) {
+    if (said.delete(from)) {
+      streams.delete(from);
+      publish();
+    }
+    return;
+  }
+  if (typeof since !== 'number' || !(since > 0)) return;
+  const now = Date.now();
+  const cur = said.get(from);
+  // the first word about when it started stands, and nobody starts ahead of now
+  said.set(from, { since: cur?.since ?? Math.min(since, now), at: now });
+  if (!cur) publish();
+}
+
+/** The picture of somebody's screen has come (or come again). */
+export function heardStream(from: string, stream: MediaStream) {
+  if (!(stream instanceof MediaStream) || (!streams.has(from) && streams.size >= 16)) return;
+  streams.set(from, stream);
+  publish();
+}
+
 export function heardExtra(kind: ExtraKind, from: string, data: unknown) {
   if (kind === 'tv') heardTv(from, data);
   else if (kind === 'cur') heardCur(from, data);
+  else if (kind === 'scr') heardScr(from, data);
 }
 
 /** A room was left or closed: nothing of its screen or pointers stays. */
@@ -153,6 +273,11 @@ export function forgetTv() {
   curLimits.clear();
   pointers.clear();
   pointerShown?.();
+  stopShare();
+  scrLimits.clear();
+  said.clear();
+  streams.clear();
+  publish();
   if (useLive.getState().tv) useLive.setState({ tv: null });
 }
 
@@ -160,7 +285,10 @@ export function forgetTv() {
 setInterval(() => {
   const live = useLive.getState();
   if (net.session?.role === 'host' && live.net.status === 'open' && live.tv && Object.keys(live.peers).length) net.session.sendExtra('tv', wire(live.tv));
+  // …and whoever shows a screen says so again
+  if (mine) net.session?.sendExtra('scr', JSON.stringify([1, mine.since]));
+  if (mine || said.size) publish();
 }, 3000);
 
 // handles for automated browser tests (tools/cinema-test.mjs)
-(window as unknown as { __tv: object }).__tv = { tvSet, tvPos, parseYouTube, pointers };
+(window as unknown as { __tv: object }).__tv = { tvSet, tvPos, parseYouTube, pointers, startShare, stopShare, heardExtra, shares: () => useShares.getState().list.map((s) => ({ id: s.id, since: s.since, picture: !!s.stream })) };

@@ -1137,7 +1137,8 @@ input[type='range']::-moz-range-thumb {
   background: var(--paper2);
 }
 /* the camera in the corner of the room */
-.photo-fab {
+.photo-fab,
+.room-fab {
   position: absolute;
   top: 8px;
   right: 10px;
@@ -1154,12 +1155,46 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.88;
   cursor: pointer;
 }
-.photo-fab:hover {
+.photo-fab:hover,
+.room-fab:hover {
   background: #ffe7bd;
   opacity: 1;
 }
 .banner ~ .photo-fab {
   top: 64px;
+}
+/* the dance button sits under the camera */
+.dance-fab {
+  top: 56px;
+}
+.banner ~ .dance-fab {
+  top: 112px;
+}
+.dance-fab.on,
+.disco-fab.on {
+  background: #ffd0e4;
+  opacity: 1;
+}
+.disco-fab {
+  top: 104px;
+}
+.banner ~ .disco-fab {
+  top: 160px;
+}
+/* the screen fills the room: nothing to dance in. On a phone it is only docked on top and the hall stays in
+   sight under it: there the two buttons move down */
+.room-wrap:has(.tv.is-big) .room-fab {
+  display: none;
+}
+@media (max-width: 699px) {
+  .room-wrap:has(.tv.is-big) .room-fab {
+    display: inline-flex;
+    top: auto;
+    bottom: 10px;
+  }
+  .room-wrap:has(.tv.is-big) .disco-fab {
+    right: 58px;
+  }
 }
 .photo-flash {
   position: absolute;
@@ -1530,6 +1565,66 @@ input[type='range']::-moz-range-thumb {
   max-width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
+  /* one picture fills it; a video and shown screens share it: two side by side, three or four as 2 × 2 */
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 2px;
+}
+/* several pictures take the whole width of the screen, so that each one is as large as it can be */
+.tv-screen.is-split {
+  align-self: stretch;
+  aspect-ratio: auto;
+}
+.tv-tile {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+}
+/* a press on the video is the pause button */
+.tv-tile.is-video {
+  cursor: pointer;
+}
+.tv-tile video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.tv-who,
+.tv-wait {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  margin: 0;
+  padding: 2px 6px;
+  overflow: hidden;
+  font: 700 12px/1.3 var(--body);
+  color: var(--paper);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgba(21, 16, 29, 0.8);
+}
+.tv-wait {
+  left: 50%;
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  background: none;
+}
+.tv-unshare {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+}
+/* the screen fills the room view down to its bottom edge: the chat stands above the remote, not on it */
+.room-wrap:has(.tv.is-full) .chat,
+.room-wrap:has(.tv.is-full) .chat-fab {
+  bottom: 56px;
 }
 /* the remote stands under the video, not over it */
 .tv-bar {
@@ -1640,13 +1735,24 @@ input[type='range']::-moz-range-thumb {
 .tv-btn.is-main {
   background: var(--amber);
 }
-.tv-btn[aria-pressed='true'] {
+.tv-btn[aria-pressed='true'],
+.tv-btn.is-on {
   background: var(--green);
 }
 .tv-seek {
   flex: 1;
   min-width: 40px;
   accent-color: var(--amber);
+}
+/* (two classes: the app's own rule for sliders makes them as wide as their box) */
+.tv-bar .tv-vol {
+  flex: none;
+  width: 70px;
+  accent-color: var(--amber);
+}
+/* with screens only (no video) the buttons keep to the right */
+.tv-gap {
+  flex: 1;
 }
 .tv-time {
   flex: none;
@@ -1672,7 +1778,8 @@ input[type='range']::-moz-range-thumb {
 /* a narrow screen (a phone, a small window): the remote keeps only what is needed most */
 @container (max-width: 460px) {
   .tv-skip,
-  .tv-time {
+  .tv-time,
+  .tv-vol {
     display: none;
   }
   .tv-bar {

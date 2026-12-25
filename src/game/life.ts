@@ -9,15 +9,19 @@ import { LINES, pickOne } from './lines';
  *   before and when it starts (at those two an idle avatar sits down at the desk and stays there until the
  *   lesson ends). Only this screen sees the thought.
  * - Now and then a warm surprise: a little plane crosses the window with a banner, a cat comes over to be
- *   stroked and "purrs" a kind word, a kind word floats over the room, or the avatar cheers itself on.
- *   The first one comes after a few minutes, then every 8–15 minutes; never while a focus timer runs,
- *   while the room is being arranged, while visiting, or when the tab is hidden.
+ *   stroked and "purrs" a kind word, a kind word floats over the room, the avatar cheers itself on,
+ *   or a parcel is left by the door with something silly and warm inside (it waits until it is opened).
+ *   The first one comes a minute after the room opens, then one every five minutes; never while a focus
+ *   timer runs, while the room is being arranged, while visiting, or when the tab is hidden: then it
+ *   waits for the next free moment.
  */
 const thought = new Set<string>();
 let nextSurprise = 0;
 
-export type Surprise = 'plane' | 'cat' | 'kind' | 'self';
-const WEIGHTS: [Surprise, number][] = [['plane', 3], ['cat', 3], ['kind', 2], ['self', 1.5]];
+export type Surprise = 'plane' | 'cat' | 'kind' | 'self' | 'parcel';
+const WEIGHTS: [Surprise, number][] = [['plane', 3], ['cat', 3], ['kind', 2], ['self', 1.5], ['parcel', 3]];
+const FIRST = 60_000;
+const EVERY = 5 * 60_000;
 
 export function tickLife() {
   const e = game.engine;
@@ -45,14 +49,14 @@ export function tickLife() {
   }
   if (!s.kindness) return;
   const now = Date.now();
-  if (!nextSurprise) nextSurprise = now + (3 + Math.random() * 3) * 60_000;
+  if (!nextSurprise) nextSurprise = now + FIRST;
   if (now < nextSurprise) return;
   if (document.visibilityState !== 'visible' || s.timer || !e.canMoment()) {
-    nextSurprise = now + 60_000;
+    nextSurprise = now + 15_000;
     return;
   }
-  nextSurprise = now + (8 + Math.random() * 7) * 60_000;
-  surprise();
+  nextSurprise = now + EVERY;
+  shown.push(surprise());
 }
 
 /** Shows one surprise (`kind` asks for one; tests use it). Returns the one shown. */
@@ -62,10 +66,12 @@ export function surprise(kind?: Surprise): Surprise | '' {
   const L = LINES[useApp.getState().lang];
   let first = kind;
   if (!first) {
-    const list = WEIGHTS.filter(([k]) => k !== 'cat' || e.hasPets);
+    // a parcel that still waits by the door is not joined by a second one
+    const list = WEIGHTS.filter(([k]) => (k !== 'cat' || e.hasPets) && (k !== 'parcel' || !e.giftWaiting));
     let r = Math.random() * list.reduce((sum, [, w]) => sum + w, 0);
     first = list.find(([, w]) => (r -= w) < 0)?.[0] ?? 'kind';
   }
+  if (first === 'parcel' && e.leaveGift(pickOne(L.parcel))) return 'parcel';
   if (first === 'plane' && e.flyBy(pickOne(L.banner))) return 'plane';
   if (first === 'cat' && e.catVisit(pickOne(L.kind))) return 'cat';
   if (first === 'self') {
@@ -77,4 +83,6 @@ export function surprise(kind?: Surprise): Surprise | '' {
   return 'kind';
 }
 
-(window as unknown as { __life: unknown }).__life = { surprise };
+/** The surprises that came by the clock, for automated tests. */
+const shown: string[] = [];
+(window as unknown as { __life: unknown }).__life = { surprise, shown };

@@ -1,6 +1,6 @@
 import type { AvatarNet, RoomState } from '../game/types';
 import { MAX_FILE, sanitizeNet, type FileMeta } from './safety';
-import type { CloseReason, ExtraKind, SessionFactory } from './session';
+import { EXTRA_KINDS, type CloseReason, type ExtraKind, type SessionFactory } from './session';
 
 /**
  * Real visits: browsers connect to each other directly (WebRTC). Public Nostr relays are used only
@@ -35,6 +35,9 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
   let sendChat: ((text: string) => void) | null = null;
   let sendFile: ((data: ArrayBuffer, meta: FileMeta, onProgress?: (progress: number) => void) => Promise<void>) | null = null;
   let sendExtra: ((kind: ExtraKind, data: string) => void) | null = null;
+  const extras: Partial<Record<ExtraKind, (data: string) => void>> = {};
+  let shown: MediaStream | null = null;
+  let shareStream: ((stream: MediaStream | null) => void) | null = null;
   let ban: ((id: string) => void) | null = null;
   let timer = 0;
   let lastSent = 0;
@@ -111,9 +114,20 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
       ev.peers({ ...peers }, hostId);
     });
     chat.onMessage((data, ctx) => ev.chat(ctx.userId, data));
-    const extras = { tv: room.makeAction<string>('tv'), cur: room.makeAction<string>('cur') };
-    for (const k of ['tv', 'cur'] as const) extras[k].onMessage((data, ctx) => ev.extra(k, ctx.userId, data));
-    sendExtra = (k, data) => void extras[k].send(data).catch(() => undefined);
+    for (const k of EXTRA_KINDS) {
+      const action = room.makeAction<string>(k);
+      action.onMessage((data, ctx) => ev.extra(k, ctx.userId, data));
+      extras[k] = (data) => void action.send(data).catch(() => undefined);
+    }
+    sendExtra = (k, data) => extras[k]?.(data);
+    // a shown screen goes to everybody here, and to each person who comes in later
+    shareStream = (stream) => {
+      if (shown && shown !== stream) room.removeStream(shown);
+      shown = stream;
+      if (stream) void room.addStream(stream).catch(() => undefined);
+    };
+    room.onUserJoin((ctx) => shown && void room.addStream(shown, { target: ctx.userId }).catch(() => undefined));
+    room.onPeerStream((stream, ctx) => ev.stream(ctx.userId, stream));
     room.onPeerJoin((ctx) => sendSelf?.(ctx.peerId), { replay: true });
     room.onPeerLeave((ctx) => {
       // the same person may still be here from another tab
@@ -184,6 +198,7 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
     sendChat: (text) => sendChat?.(text),
     sendFile: (data, meta, onProgress) => (sendFile ? sendFile(data, meta, onProgress) : Promise.reject(new Error('not connected yet'))),
     sendExtra: (k, d) => sendExtra?.(k, d),
+    shareStream: (s) => shareStream?.(s),
     kick: (id) => ban?.(id),
     leave: () => end(null),
   };

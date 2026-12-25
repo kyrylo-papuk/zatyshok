@@ -68,11 +68,16 @@ import volume from 'pixelarticons/svg/volume-2.svg?raw';
 import volumeOff from 'pixelarticons/svg/volume-x.svg?raw';
 import wind from 'pixelarticons/svg/wind.svg?raw';
 import zap from 'pixelarticons/svg/zap.svg?raw';
+import gamepad from 'pixelarticons/svg/gamepad.svg?raw';
+import gift from 'pixelarticons/svg/gift.svg?raw';
+import lock from 'pixelarticons/svg/lock.svg?raw';
+import monitor from 'pixelarticons/svg/monitor.svg?raw';
+import save from 'pixelarticons/svg/save.svg?raw';
 
 export const ICONS = {
   arrowLeft, arrowRight, attachment, bed, bell, bookOpen, calendar, camera, chart, check, chevronLeft, chevronRight, clock, close, cloud, coffee, copy, door, download,
   externalLink, file, fire, globe, hand, headphone, heart, home, hourglass, human, image, info, leaf, lightbulb, link, logout, message, mic, minus,
   moon, music, notes, pause, pencil, phone, play, plus, redo, reload, send, share, shield, sliders, smile, sofa, sparkles, star, sun, target, trash, trophy, upload,
-  userPlus, users, video, scale, volume, volumeOff, wind, zap,
+  userPlus, users, video, scale, volume, volumeOff, wind, zap, gamepad, gift, lock, monitor, save,
 };
 export type IconName = keyof typeof ICONS;

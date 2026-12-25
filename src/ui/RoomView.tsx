@@ -4,6 +4,7 @@ import { game, resumeTimer, statusText } from '../game/controller';
 import { RoomEngine } from '../game/engine';
 import type { Place } from '../game/types';
 import { placeLayout, pushSelf, saveRoom } from '../net';
+import { toggleDisco } from '../net/disco';
 import { useApp, useLive } from '../state/store';
 import { Tv } from './Tv';
 
@@ -21,6 +22,7 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
   const cinema = useLive((s) => (visiting ? s.guestRoom?.place : place) === 'cinema');
   const shown = !visiting || hasGuestRoom;
   const peers = useLive((s) => s.peers);
+  const disco = useLive((s) => s.disco.on);
   const panel = useLive((s) => s.panel);
   const lightMode = useApp((s) => s.lightMode);
   const nick = useApp((s) => s.profile.nick);
@@ -69,6 +71,8 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
         placingDone: () => useLive.setState({ placing: null }),
         statusText,
         music: () => player.state.playing,
+        arcade: () => useLive.getState().openPanel('games'),
+        disco: toggleDisco,
       },
       { nick: profile.nick, avatar: profile.avatar },
     );
@@ -77,6 +81,7 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
     engine.autopilot = useApp.getState().autoLife;
     const offLife = useApp.subscribe((s) => (engine.autopilot = s.autoLife));
     engine.rain = player.state.ambient.rain > 0;
+    engine.disco = useLive.getState().disco.on;
     engine.setRemotes(useLive.getState().peers);
     engine.setEditMode(!visiting && useLive.getState().panel === 'edit');
     resumeTimer();
@@ -136,6 +141,9 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
   }, []);
 
   useEffect(() => game.engine?.setRemotes(peers), [peers]);
+  useEffect(() => {
+    if (game.engine) game.engine.disco = disco;
+  }, [disco]);
   useEffect(() => game.engine?.setEditMode(!visiting && panel === 'edit'), [panel, visiting, place]);
   useEffect(() => {
     if (game.engine) game.engine.lightMode = lightMode;

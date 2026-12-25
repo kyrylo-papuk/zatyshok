@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTr } from '../i18n';
-import { onPointers, parseYouTube, pointers, sendPointer, tvPos, tvSet } from '../net/tv';
-import { useLive } from '../state/store';
+import { canShare, onPointers, parseYouTube, pointers, sendPointer, startShare, stopShare, tvPos, tvSet, useShares, type Share } from '../net/tv';
+import { useApp, useLive } from '../state/store';
 import { VoiceButton } from './Chat';
 import { cx, Icon } from './kit';
 
 const L = {
   uk: {
     screen: 'Кіноекран',
-    lead: 'Встав посилання на відео з YouTube — воно піде для всіх у залі одночасно. Пауза й перемотування теж спільні.',
+    lead: 'Встав посилання на відео з YouTube — воно піде для всіх у залі одночасно. Пауза й перемотування теж спільні. А ще можна показати свій екран.',
     youtube: 'Увімкнути YouTube',
     call: 'Додати дзвінок',
     callNote: 'Discord, Google Meet, Zoom, Teams — щоб чути одне одного',
@@ -22,6 +22,11 @@ const L = {
     seek: 'Місце у відео',
     mute: 'Вимкнути звук у себе',
     unmute: 'Увімкнути звук у себе',
+    vol: 'Гучність у себе',
+    share: 'Показати свій екран',
+    unshare: 'Припинити показ екрана',
+    wait: 'екран завантажується…',
+    tap: 'Натисни на відео, щоб поставити на паузу або продовжити',
     big: 'На весь зал',
     small: 'Зменшити екран',
     change: 'Інше відео',
@@ -34,7 +39,7 @@ const L = {
   },
   en: {
     screen: 'Cinema screen',
-    lead: 'Paste a link to a YouTube video — it plays for everybody here at the same moment. Pausing and seeking are shared too.',
+    lead: 'Paste a link to a YouTube video — it plays for everybody here at the same moment. Pausing and seeking are shared too. You can also share your screen.',
     youtube: 'Put on YouTube',
     call: 'Add a call',
     callNote: 'Discord, Google Meet, Zoom, Teams — to hear each other',
@@ -48,6 +53,11 @@ const L = {
     seek: 'Position in the video',
     mute: 'Mute for yourself',
     unmute: 'Unmute for yourself',
+    vol: 'Volume for yourself',
+    share: 'Share my screen',
+    unshare: 'Stop sharing my screen',
+    wait: 'the screen is loading…',
+    tap: 'Press the video to pause it or go on',
     big: 'Fill the room',
     small: 'Make the screen smaller',
     change: 'Another video',
@@ -61,6 +71,8 @@ const L = {
 };
 
 const ORIGIN = 'https://www.youtube-nocookie.com';
+/** How loud this viewer wants the screen, 0…100: remembered until the page is closed. */
+let volume = 100;
 const clock = (s: number) => {
   s = Math.max(0, Math.floor(s));
   const m = Math.floor(s / 60) % 60;
@@ -99,6 +111,7 @@ function usePlayer(v: string, frame: React.RefObject<HTMLIFrameElement | null>) 
       if (!I.ready) {
         I.ready = true;
         post('addEventListener', ['onError']);
+        post('setVolume', [volume]);
       }
       if (d.event === 'onError') I.error = true;
       const info = d.info && typeof d.info === 'object' ? (d.info as Record<string, unknown>) : null;
@@ -214,14 +227,58 @@ function usePointers(room: React.RefObject<HTMLDivElement | null>, screen: React
   }, [room, screen]);
 }
 
+/** Somebody's screen on the cinema screen; the own one is shown without sound. */
+function ShareTile({ share, nick, muted, vol, wait, stop, onSilent }: { share: Share; nick: string; muted: boolean; vol: number; wait: string; stop: string; onSilent(): void }) {
+  const el = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = el.current;
+    if (!video || video.srcObject === share.stream) return;
+    video.srcObject = share.stream;
+    if (!share.stream) return;
+    // the browser may not start somebody's screen with sound by itself: start it silent and offer the sound
+    void video.play().catch(() => {
+      video.muted = true;
+      onSilent();
+      void video.play().catch(() => undefined);
+    });
+  }, [share.stream, onSilent]);
+  useEffect(() => {
+    if (el.current) el.current.volume = vol / 100;
+  }, [vol]);
+  return (
+    <div className="tv-tile is-share">
+      <video ref={el} autoPlay playsInline muted={muted} />
+      {!share.stream && <p className="tv-wait">{wait}</p>}
+      <span className="tv-who">{nick}</span>
+      {!share.id && (
+        <button type="button" className="tv-btn tv-unshare" aria-label={stop} title={stop} onClick={stopShare}>
+          <Icon name="close" size={18} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** The big screen of the cinema: one YouTube video for everybody in the room, with a shared remote. */
 export function Tv() {
   const t = useTr(L);
   const tv = useLive((s) => s.tv);
   const host = useLive((s) => s.net.role === 'host');
   const v = tv?.v ?? '';
+  const shares = useShares((s) => s.list);
+  const sharing = shares.some((s) => !s.id);
+  const me = useApp((s) => s.profile.nick);
+  // (a text, so that the avatars' many messages a second do not draw the screen again)
+  const nicks = useLive((s) => shares.map((x) => s.peers[x.id]?.nick ?? '').join('\n')).split('\n');
+  const active = !!v || shares.length > 0;
   // on a phone the room is wider than the display, so there the screen starts out docked at the top
   const [big, setBig] = useState(narrow);
+  // does the screen reach the bottom of the room view (then the chat moves up, off the remote)?
+  const [full, setFull] = useState(false);
+  const [vol, setVol] = useState(volume);
+  const [off, setOff] = useState(false);
+  const [quiet, setQuiet] = useState(false);
+  const silent = useCallback(() => setQuiet(true), []);
   const [form, setForm] = useState(false);
   const [url, setUrl] = useState('');
   const [bad, setBad] = useState(false);
@@ -233,8 +290,10 @@ export function Tv() {
   const { ui, cmd } = usePlayer(v, frame);
   // an empty screen is never left spread over the room
   useEffect(() => {
-    if (!v && !narrow()) setBig(false);
-  }, [v]);
+    if (!active && !narrow()) setBig(false);
+  }, [active]);
+  // leaving the cinema ends the own show
+  useEffect(() => stopShare, []);
   usePointers(layer, screen);
 
   // the address of the frame is made once for a video: where it starts, and whether it should play at once
@@ -252,13 +311,17 @@ export function Tv() {
     if (!el || !big) return;
     const fit = () => {
       const r = el.closest('.room-wrap')?.getBoundingClientRect();
-      if (r) Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: (narrow() ? Math.min(r.height, Math.round((r.width * 9) / 16) + 46) : r.height) + 'px' });
+      if (!r) return;
+      const h = narrow() ? Math.min(r.height, Math.round((r.width * 9) / 16) + 46) : r.height;
+      Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: h + 'px' });
+      setFull(h >= r.height - 1);
     };
     fit();
     window.addEventListener('resize', fit);
     return () => {
       window.removeEventListener('resize', fit);
       Object.assign(el.style, { left: '', top: '', width: '', height: '' });
+      setFull(false);
     };
   }, [big]);
 
@@ -277,6 +340,22 @@ export function Tv() {
     if (drag !== null) tvSet({ t: drag });
     setDrag(null);
   };
+  const muted = v ? ui.muted : off;
+  const mute = () => {
+    setOff(!muted);
+    setQuiet(false);
+    cmd.current(muted ? 'unMute' : 'mute');
+  };
+  const loud = (n: number) => {
+    volume = n;
+    setVol(n);
+    cmd.current('setVolume', [n]);
+  };
+  const unquiet = () => {
+    setQuiet(false);
+    cmd.current('unMute');
+  };
+  const tiles = (v ? 1 : 0) + shares.length;
   const openCall = () => {
     useLive.setState({ friendsTab: 'room' });
     useLive.getState().openPanel('friends');
@@ -285,12 +364,20 @@ export function Tv() {
   return (
     <>
       <div className="cur-layer" ref={layer} />
-      <div className={cx('tv', v && 'has-video', big && 'is-big')} ref={root} aria-label={t.screen}>
-        <div className="tv-screen" ref={screen}>
-          {v && <iframe ref={frame} key={v} src={src} title={t.screen} tabIndex={-1} allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin" />}
-          {v && ui.error && <p className="tv-note">{t.error}</p>}
-          {v && ui.silent && !ui.error && (
-            <button type="button" className="tv-chip" onClick={() => cmd.current('unMute')}>
+      <div className={cx('tv', active && 'has-video', big && 'is-big', big && full && 'is-full')} ref={root} aria-label={t.screen}>
+        <div className={cx('tv-screen', tiles > 1 && 'is-split')} ref={screen} style={{ '--cols': tiles > 4 ? 3 : tiles > 1 ? 2 : 1 } as React.CSSProperties}>
+          {v && (
+            // a press on the picture is the pause button too (the frame itself takes no presses)
+            <div className="tv-tile is-video" key="video" title={t.tap} onClick={() => tv && tvSet({ playing: !tv.playing })}>
+              <iframe ref={frame} key={v} src={src} title={t.screen} tabIndex={-1} allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin" />
+              {ui.error && <p className="tv-note">{t.error}</p>}
+            </div>
+          )}
+          {shares.map((s, i) => (
+            <ShareTile key={s.id || 'me'} share={s} nick={s.id ? nicks[i] : me} muted={!s.id || off || quiet} vol={vol} wait={t.wait} stop={t.unshare} onSilent={silent} />
+          ))}
+          {((v && ui.silent && !ui.error) || quiet) && (
+            <button type="button" className="tv-chip" onClick={unquiet}>
               <Icon name="volumeOff" size={18} /> {t.silent}
             </button>
           )}
@@ -306,47 +393,61 @@ export function Tv() {
             </button>
             {bad && <p className="tv-bad">{t.bad}</p>}
           </form>
-        ) : v && tv ? (
+        ) : active ? (
           <div className="tv-bar">
-            <button type="button" className="tv-btn is-main" aria-label={tv.playing ? t.pause : t.play} title={tv.playing ? t.pause : t.play} onClick={() => tvSet({ playing: !tv.playing })}>
-              <Icon name={tv.playing ? 'pause' : 'play'} size={18} />
+            {v && tv ? (
+              <>
+                <button type="button" className="tv-btn is-main" aria-label={tv.playing ? t.pause : t.play} title={tv.playing ? t.pause : t.play} onClick={() => tvSet({ playing: !tv.playing })}>
+                  <Icon name={tv.playing ? 'pause' : 'play'} size={18} />
+                </button>
+                <button type="button" className="tv-btn tv-skip" aria-label={t.back} title={t.back} onClick={() => jump(-10)}>
+                  −10
+                </button>
+                <button type="button" className="tv-btn tv-skip" aria-label={t.fwd} title={t.fwd} onClick={() => jump(10)}>
+                  +10
+                </button>
+                <input
+                  className="tv-seek"
+                  type="range"
+                  min={0}
+                  max={Math.max(1, Math.floor(ui.duration))}
+                  step={1}
+                  value={Math.min(pos, ui.duration || pos)}
+                  disabled={!ui.duration}
+                  aria-label={t.seek}
+                  onChange={(e) => setDrag(Number(e.target.value))}
+                  onPointerUp={commit}
+                  onKeyUp={commit}
+                  onBlur={commit}
+                />
+                <span className="tv-time" title={t.by(tv.by)}>
+                  {clock(pos)}
+                  {ui.duration ? ' / ' + clock(ui.duration) : ''}
+                </span>
+              </>
+            ) : (
+              <span className="tv-gap" />
+            )}
+            <button type="button" className="tv-btn tv-mute" aria-label={muted ? t.unmute : t.mute} title={muted ? t.unmute : t.mute} onClick={mute}>
+              <Icon name={muted ? 'volumeOff' : 'volume'} size={18} />
             </button>
-            <button type="button" className="tv-btn tv-skip" aria-label={t.back} title={t.back} onClick={() => jump(-10)}>
-              −10
-            </button>
-            <button type="button" className="tv-btn tv-skip" aria-label={t.fwd} title={t.fwd} onClick={() => jump(10)}>
-              +10
-            </button>
-            <input
-              className="tv-seek"
-              type="range"
-              min={0}
-              max={Math.max(1, Math.floor(ui.duration))}
-              step={1}
-              value={Math.min(pos, ui.duration || pos)}
-              disabled={!ui.duration}
-              aria-label={t.seek}
-              onChange={(e) => setDrag(Number(e.target.value))}
-              onPointerUp={commit}
-              onKeyUp={commit}
-              onBlur={commit}
-            />
-            <span className="tv-time" title={t.by(tv.by)}>
-              {clock(pos)}
-              {ui.duration ? ' / ' + clock(ui.duration) : ''}
-            </span>
-            <button type="button" className="tv-btn" aria-label={ui.muted ? t.unmute : t.mute} title={ui.muted ? t.unmute : t.mute} onClick={() => cmd.current(ui.muted ? 'unMute' : 'mute')}>
-              <Icon name={ui.muted ? 'volumeOff' : 'volume'} size={18} />
-            </button>
+            <input className="tv-vol" type="range" min={0} max={100} step={5} value={vol} aria-label={t.vol} title={t.vol} onChange={(e) => loud(Number(e.target.value))} />
+            {(sharing || canShare()) && (
+              <button type="button" className={cx('tv-btn tv-share', sharing && 'is-on')} aria-label={sharing ? t.unshare : t.share} title={sharing ? t.unshare : t.share} onClick={() => (sharing ? stopShare() : void startShare())}>
+                <Icon name="monitor" size={18} />
+              </button>
+            )}
             <button type="button" className="tv-btn" aria-label={big ? t.small : t.big} title={big ? t.small : t.big} aria-pressed={big} onClick={() => setBig(!big)}>
               <Icon name="scale" size={18} />
             </button>
             <button type="button" className="tv-btn" aria-label={t.change} title={t.change} onClick={() => setForm(true)}>
               <Icon name="link" size={18} />
             </button>
-            <button type="button" className="tv-btn" aria-label={t.stop} title={t.stop} onClick={() => window.confirm(t.stopAsk) && (tvSet({ v: '' }), setBig(false))}>
-              <Icon name="close" size={18} />
-            </button>
+            {v && (
+              <button type="button" className="tv-btn" aria-label={t.stop} title={t.stop} onClick={() => window.confirm(t.stopAsk) && (tvSet({ v: '' }), !shares.length && setBig(false))}>
+                <Icon name="close" size={18} />
+              </button>
+            )}
           </div>
         ) : (
           <div className="tv-idle">
@@ -355,6 +456,11 @@ export function Tv() {
               <button type="button" className="tv-btn is-main" onClick={() => setForm(true)}>
                 <Icon name="video" size={18} /> <span>{t.youtube}</span>
               </button>
+              {canShare() && (
+                <button type="button" className="tv-btn tv-share" onClick={() => void startShare()}>
+                  <Icon name="monitor" size={18} /> <span>{t.share}</span>
+                </button>
+              )}
               <VoiceButton />
               {host && (
                 <button type="button" className="tv-btn" title={t.callNote} onClick={openCall}>

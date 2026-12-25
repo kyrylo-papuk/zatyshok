@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
-import { fmtClock, tickTimer } from '../game/controller';
+import { fmtClock, game, tickTimer } from '../game/controller';
 import { tickLife } from '../game/life';
 import { useLang, useTr } from '../i18n';
 import { PLACES } from '../game/places';
 import { PLACE_IDS } from '../game/types';
 import { goPlace, leavePlace, leaveRoom, parseCode, visit } from '../net';
+import { toggleDisco } from '../net/disco';
 import { startSocial } from '../net/social';
 import { dayKey, lessonNow, safeUrl, useApp, useLive, type PanelId } from '../state/store';
 import { Chat, VoiceButton } from './Chat';
@@ -14,6 +15,8 @@ import { Btn, cx, Icon, Toast } from './kit';
 import { Onboarding } from './Onboarding';
 import { takePhoto } from './photo';
 import { CalmPanel } from './panels/CalmPanel';
+import { DiaryPanel } from './panels/DiaryPanel';
+import { GamesPanel } from './panels/GamesPanel';
 import { EditPanel } from './panels/EditPanel';
 import { FocusPanel } from './panels/FocusPanel';
 import { joinClubLink } from './panels/ClubsSection';
@@ -31,7 +34,7 @@ import { watchWake } from './wake';
 const L = {
   uk: {
     brand: 'Затишок',
-    dock: { edit: 'Кімната', focus: 'Фокус', music: 'Музика', schedule: 'Розклад', sleep: 'Сон', calm: 'Спокій', help: 'Допомога', friends: 'Друзі', week: 'Тиждень' } as Record<string, string>,
+    dock: { edit: 'Кімната', focus: 'Фокус', music: 'Музика', schedule: 'Розклад', sleep: 'Сон', calm: 'Спокій', help: 'Допомога', friends: 'Друзі', week: 'Тиждень', diary: 'Щоденник' } as Record<string, string>,
     now: 'Зараз',
     till: 'до',
     next: 'Далі',
@@ -49,6 +52,8 @@ const L = {
     ownLink: 'Це запрошення у твою власну кімнату 🙂',
     hintLive: 'Натисни на підлогу, стілець чи ліжко · персонажа можна перетягувати',
     photo: 'Сфотографувати кімнату',
+    dance: 'Танцювати',
+    disco: 'Диско-куля',
     photoSaved: 'Фото кімнати збережено 📸',
     photoFailed: 'Не вдалося зробити фото. Спробуй ще раз.',
     hintEdit: 'Обери предмет і клацни в кімнаті · R — повернути · Del — прибрати',
@@ -56,7 +61,7 @@ const L = {
   },
   en: {
     brand: 'Zatyshok',
-    dock: { edit: 'Room', focus: 'Focus', music: 'Music', schedule: 'Schedule', sleep: 'Sleep', calm: 'Calm', help: 'Help', friends: 'Friends', week: 'My week' } as Record<string, string>,
+    dock: { edit: 'Room', focus: 'Focus', music: 'Music', schedule: 'Schedule', sleep: 'Sleep', calm: 'Calm', help: 'Help', friends: 'Friends', week: 'My week', diary: 'Diary' } as Record<string, string>,
     now: 'Now',
     till: 'until',
     next: 'Next',
@@ -74,6 +79,8 @@ const L = {
     ownLink: 'This is an invite to your own room 🙂',
     hintLive: 'Tap the floor, a chair or the bed · you can drag your character',
     photo: 'Take a photo of the room',
+    dance: 'Dance',
+    disco: 'Disco ball',
     photoSaved: 'The photo of the room is saved 📸',
     photoFailed: 'Could not take the photo. Try again.',
     hintEdit: 'Pick an item, then click in the room · R rotates · Del removes',
@@ -91,6 +98,7 @@ const DOCK: { id: PanelId; icon: IconName }[] = [
   { id: 'help', icon: 'heart' },
   { id: 'friends', icon: 'users' },
   { id: 'week', icon: 'chart' },
+  { id: 'diary', icon: 'bookOpen' },
 ];
 
 const PANELS: Record<PanelId, () => React.JSX.Element> = {
@@ -103,7 +111,9 @@ const PANELS: Record<PanelId, () => React.JSX.Element> = {
   help: HelpPanel,
   friends: FriendsPanel,
   week: WeekPanel,
+  diary: DiaryPanel,
   settings: SettingsPanel,
+  games: GamesPanel,
 };
 
 /** Re-render the calling component every `ms`. */
@@ -207,6 +217,33 @@ function PhotoButton() {
   );
 }
 
+/** The avatar dances until the next step somewhere, or until the button is pressed again. */
+function DanceButton() {
+  const t = useTr(L);
+  const [on, setOn] = useState(false);
+  // the dance also ends by itself (a step, a seat): keep the button in step with the avatar
+  useEffect(() => {
+    const id = setInterval(() => setOn(!!game.engine?.dancing), 400);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <button type="button" className={cx('room-fab', 'dance-fab', on && 'on')} aria-label={t.dance} title={t.dance} aria-pressed={on} onClick={() => setOn(!!game.engine?.dance())}>
+      <Icon name="music" />
+    </button>
+  );
+}
+
+/** The cinema's disco ball, for everybody in the hall (a tap on the ball itself does the same). */
+function DiscoButton() {
+  const t = useTr(L);
+  const on = useLive((s) => s.disco.on);
+  return (
+    <button type="button" className={cx('room-fab', 'disco-fab', on && 'on')} aria-label={t.disco} title={t.disco} aria-pressed={on} onClick={toggleDisco}>
+      <Icon name="sparkles" />
+    </button>
+  );
+}
+
 export function App() {
   const t = useTr(L);
   const lang = useLang();
@@ -300,17 +337,18 @@ export function App() {
           <Clock />
           <LessonChip />
         </div>
-        {where ? (
+        {where && (
           <button type="button" className="top-btn is-place" onClick={place ? leavePlace : leaveRoom} title={t.goHome}>
             <Icon name="home" size={20} /> <span className="top-btn-label">{t.goHome}</span>
           </button>
-        ) : (
-          PLACE_IDS.map((p) => (
-            <button type="button" key={p} className={cx('top-btn', p === 'cafe' ? 'is-place' : 'is-' + p)} onClick={() => goPlace(p)} title={PLACES[p][lang].title}>
+        )}
+        {/* from home to a place, and from one own place straight to the other */}
+        {(!where || place) &&
+          PLACE_IDS.filter((p) => p !== place).map((p) => (
+            <button type="button" key={p} className={cx('top-btn', p === 'cafe' && !place ? 'is-place' : 'is-' + p)} onClick={() => goPlace(p)} title={PLACES[p][lang].title}>
               <Icon name={PLACES[p].icon} size={20} /> <span className="top-btn-label">{PLACES[p][lang].name}</span>
             </button>
-          ))
-        )}
+          ))}
         <button type="button" className="top-btn" onClick={() => useApp.getState().setLang(lang === 'uk' ? 'en' : 'uk')} aria-label="Language">
           {t.lang}
         </button>
@@ -340,6 +378,8 @@ export function App() {
             </div>
           )}
           {!waiting && <PhotoButton />}
+          {!waiting && <DanceButton />}
+          {!waiting && where === 'cinema' && <DiscoButton />}
           {/* at home with the room open there is no banner: the voice button stands on its own */}
           {!waiting && !visiting && !place && (
             <div className="voice-float">

@@ -228,14 +228,14 @@ function LessonForm({ initial, day, onDone }: { initial: Lesson | null; day: num
 /** The schedule comes in from a calendar file and goes back out; the file is read on the device and sent nowhere. */
 const D = {
   uk: {
-    title: 'Мій щоденник',
+    title: 'Шкільний щоденник',
     pick: 'Обери свій шкільний щоденник',
     none: 'не обрано',
     open: 'Відкрити щоденник',
     note: 'Щоденники не дають іншим застосункам читати оцінки й розклад, тому «Затишок» лише відкриває твій щоденник у новій вкладці. Розклад можна перенести файлом календаря або з Google Календаря — картки вище.',
   },
   en: {
-    title: 'My school diary',
+    title: 'School diary',
     pick: 'Choose your school diary',
     none: 'not chosen',
     open: 'Open the diary',

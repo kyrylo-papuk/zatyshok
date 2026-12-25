@@ -43,6 +43,19 @@ export const LINES = {
     banner: ['Ти найкраща людина!', 'Тебе люблять!', 'Ти важлива людина!', 'Ти — молодець!', 'У тебе все вийде!', 'Обіймаємо тебе!'],
     /** The avatar says it to itself. */
     self: ['Я впораюся. Крок за кроком 🙂', 'Мені можна відпочивати', 'Я роблю все, що можу, — і цього досить', 'Сьогодні я молодець 💪'],
+    /** What is inside a parcel left by the door: warm and a little silly. */
+    parcel: [
+      'Вам посилка! Усередині: звання найкращої людини дня 🏆',
+      'Доставка сердечок ❤️❤️❤️ Підпис: від усіх, хто тебе любить',
+      'Вітаємо, ти переможець! Приз — гарний настрій на весь день 🎉',
+      'Прогноз із майбутнього: колись ти будеш мільйонером. А поки що тримай обійми 🤗',
+      'Усередині порожньо… бо найцінніше в цій кімнаті — це ти ✨',
+      'Офіційний лист: тобі дозволено відпочити. Печатка, підпис 📜',
+      'Замовлення №1: одна порція віри в себе. Оплачено 💛',
+      'Кіт просив передати: ти найкраща людина в цій квартирі 🐾',
+      'Сертифікат на одну велику мрію. Термін дії — завжди 🌟',
+      'Таємний шанувальник пише: «Ти класно тримаєшся!» 💌',
+    ],
     purrs: (name: string, word: string) => `${name} муркоче: «${word}»`,
   },
   en: {
@@ -75,6 +88,18 @@ export const LINES = {
     ],
     banner: ['You are the best!', 'You are loved!', 'You matter!', 'You are doing great!', 'You’ve got this!', 'Sending you a hug!'],
     self: ['I can do this, step by step 🙂', 'It is okay for me to rest', 'I am doing my best, and that is enough', 'I am doing great today 💪'],
+    parcel: [
+      'A parcel for you! Inside: the title of best person of the day 🏆',
+      'A delivery of hearts ❤️❤️❤️ Signed: everyone who loves you',
+      'Congratulations, you win! The prize is a good mood for the whole day 🎉',
+      'A forecast from the future: one day you will be a millionaire. For now, here is a hug 🤗',
+      'It is empty inside… because the most precious thing in this room is you ✨',
+      'An official letter: you are allowed to rest. Stamped and signed 📜',
+      'Order no. 1: one portion of belief in yourself. Paid for 💛',
+      'The cat asked me to say: you are the best person in this flat 🐾',
+      'A voucher for one big dream. Valid forever 🌟',
+      'A secret admirer writes: “You are holding up great!” 💌',
+    ],
     purrs: (name: string, word: string) => `${name} purrs: “${word}”`,
   },
 };

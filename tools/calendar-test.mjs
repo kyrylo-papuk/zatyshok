@@ -275,7 +275,7 @@ const file = (name, text) => ({ name, mimeType: 'text/calendar', buffer: Buffer.
 
 await dock(kyiv, 3);
 const card = kyiv.locator('.card', { has: kyiv.locator('.ics-out') });
-await kyiv.locator('.card', { hasText: 'Мій щоденник' }).locator('select').selectOption('eschool');
+await kyiv.locator('.card', { hasText: 'Шкільний щоденник' }).locator('select').selectOption('eschool');
 check('panel: a chosen school diary gets a button that opens it', (await kyiv.locator('.diary-open').getAttribute('href')) === 'https://eschool-ua.com/login');
 check('panel: the calendar card is there, saving is off while the schedule is empty', (await card.count()) === 1 && (await kyiv.locator('.ics-out').isDisabled()));
 await kyiv.locator('.ics-picker').setInputFiles(file('school.ics', live));

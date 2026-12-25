@@ -125,6 +125,10 @@ export interface EngineHooks {
   statusText(net: AvatarNet): string;
   /** Is music playing (an idle avatar may dance)? */
   music?(): boolean;
+  /** The arcade machine was tapped. */
+  arcade?(): void;
+  /** The disco ball was tapped. */
+  disco?(): void;
 }
 
 interface Actor {
@@ -170,7 +174,16 @@ interface Drawable {
   actor?: Actor;
   /** A cat, by id. */
   pet?: string;
+  parcel?: true;
 }
+
+/** The cinema's disco ball hangs here (room units: the middle of the ball). */
+const DISCO = { x: 852, y: 66, r: 15 };
+const DISCO_COLOURS = ['255,92,170', '90,220,255', '255,226,110', '170,130,255', '120,255,170'];
+/** A place puts itself together: the wall takes this long (s) to slide down, then the things fall in. */
+const INTRO_WALL = 0.4;
+const INTRO_FALL = 0.26;
+const INTRO_HOP = 0.2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -298,6 +311,14 @@ export class RoomEngine {
   private recent: string[] = [];
   private danceUntil = 0;
   private dancePhase = -1;
+  /** A place puts itself together when you walk in: seconds since it began, -1 once it stands. */
+  private intro = -1;
+  private introOrder = new Map<string, number>();
+  private introGap = 0;
+  /** The cinema's disco ball is on (everybody in the hall sees the same). */
+  disco = false;
+  /** A parcel left by the door, waiting to be opened. */
+  private gift: { x: number; y: number; text: string; born: number } | null = null;
   /** Watering a plant: drops fall on it until then. */
   private water: { x: number; y: number; until: number } | null = null;
   /** A thought only this screen shows (lesson reminders, what the avatar is up to). */
@@ -351,6 +372,17 @@ export class RoomEngine {
       walkT: 0,
     };
     this.syncRoom(true);
+    if (this.room.place && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // left to right; whatever stands on a table falls together with it
+      const order = [...this.room.items].sort((a, b) => a.x - b.x);
+      order.forEach((item, i) => this.introOrder.set(item.id, i));
+      for (const item of order) {
+        const host = this.support.get(item.id)?.host;
+        if (host) this.introOrder.set(item.id, this.introOrder.get(host.id) ?? 0);
+      }
+      this.introGap = Math.min(0.07, 1.2 / Math.max(1, order.length));
+      this.intro = 0;
+    }
     // the weather is already there when the room opens, and so is some snow on the ledge
     const wk = this.weatherWanted();
     this.wx = { kind: wk, amount: wk === 'clear' ? 0 : 1 };
@@ -603,6 +635,9 @@ export class RoomEngine {
       own: { on: this.ownPose, last: this.lastOwn, activity: this.activity, dance: this.danceUntil > this.time, water: !!this.water, idle: this.time - this.lastTouch, next: this.nextOwn - this.time },
       note: this.note && Date.now() - this.note.at < 6500 ? this.note.t : null,
       plane: this.plane ? { text: this.plane.text, dir: this.plane.dir } : null,
+      gift: this.gift ? { x: this.gift.x, y: this.gift.y, text: this.gift.text } : null,
+      intro: this.intro,
+      disco: this.disco,
       weather: { kind: this.wx.kind, amount: this.wx.amount, pile: this.snowPile },
       moments: this.moments.map((m) => m.textContent ?? ''),
       boxes: Object.fromEntries(this.boxes),
@@ -689,7 +724,7 @@ export class RoomEngine {
    * where the student sits it down, it stays until they get it up.
    */
   private autoTick() {
-    if (!this.autopilot || !this.hooks.home() || this.editMode || this.drag) return;
+    if (!this.autopilot || !this.hooks.home() || this.editMode || this.drag || this.danceUntil === Infinity) return;
     const n = this.self.net;
     if (this.target) {
       // on its way somewhere by itself: the stay there counts from arrival
@@ -926,6 +961,62 @@ export class RoomEngine {
       n.dir = phase === 1 ? 'W' : 'E';
     }
     this.emitSelf(true);
+  }
+
+  /** The dance button: dance until the next step somewhere, or until it is pressed again. Says whether dancing now. */
+  dance(): boolean {
+    const n = this.self.net;
+    if (this.danceUntil > this.time) {
+      this.stopDance();
+      n.dir = 'S';
+      this.emitSelf(true);
+      return false;
+    }
+    this.mine();
+    if (n.pose !== 'stand' && n.pose !== 'walk') this.standUp();
+    this.target = null;
+    this.after = null;
+    n.pose = 'stand';
+    this.danceUntil = Infinity;
+    this.dancePhase = -1;
+    return true;
+  }
+  get dancing(): boolean {
+    return this.danceUntil > this.time;
+  }
+
+  /** How far above its place a thing is `u` seconds after it began to fall (0 once it stands); null before. */
+  private fall(u: number): number | null {
+    if (u < 0) return null;
+    if (u < INTRO_FALL) return -(ROOM_H + 40) * (1 - (u / INTRO_FALL) ** 2);
+    const q = (u - INTRO_FALL) / INTRO_HOP;
+    return q < 1 ? -12 * Math.sin(Math.PI * q) : 0;
+  }
+  /** While a place puts itself together: an item's height above its place, or null while it is not there yet. */
+  private drop(item: PlacedItem): number | null {
+    if (this.intro < 0) return 0;
+    const i = this.introOrder.get(item.id);
+    return i === undefined ? 0 : this.fall(this.intro - INTRO_WALL - i * this.introGap);
+  }
+
+  /** A parcel is left by the door with a kind word inside (own room only; one at a time). */
+  leaveGift(text: string): boolean {
+    if (this.gift || !this.canMoment()) return false;
+    const door = this.room.items.find((i) => i.kind.startsWith('door') && this.boxes.has(i.id));
+    const b = door ? this.boxes.get(door.id)! : null;
+    const spot = this.freeSpot(b ? b.x + b.w / 2 : WALK.x0 + 34, WALK.y0 + 12);
+    this.gift = { x: spot.x, y: spot.y, text, born: this.time };
+    return true;
+  }
+  get giftWaiting(): boolean {
+    return !!this.gift;
+  }
+  private openGift() {
+    const g = this.gift;
+    if (!g) return;
+    this.gift = null;
+    for (let i = 0; i < 5; i++) this.particles.push({ kind: i % 2 ? 'spark' : 'heart', x: g.x + (i - 2) * 13, y: g.y - 30 - (i % 2) * 10, age: -i * 0.07, life: 1.4, seed: i });
+    this.moment(g.text);
   }
 
   // ---------------------------------------------------------------- little surprises
@@ -1485,6 +1576,18 @@ export class RoomEngine {
       return;
     }
     if (drag.moved) return;
+    if (this.gift && Math.abs(p.x - this.gift.x) < 26 && p.y > this.gift.y - 40 && p.y < this.gift.y + 8) {
+      this.openGift();
+      return;
+    }
+    if (this.room.place === 'cinema' && Math.abs(p.x - DISCO.x) < DISCO.r + 10 && p.y < DISCO.y + DISCO.r + 10) {
+      this.hooks.disco?.();
+      return;
+    }
+    if (this.hooks.arcade && this.hitItem(p)?.kind === 'arcade') {
+      this.hooks.arcade();
+      return;
+    }
     const cat = this.hitPet(p);
     if (cat) {
       this.petCat(cat);
@@ -1705,6 +1808,7 @@ export class RoomEngine {
     this.time += dt;
     this.syncRoom();
     this.update(dt);
+    if (this.intro >= 0 && sheetsReady() && (this.intro += dt) > INTRO_WALL + (this.introOrder.size + 1) * this.introGap + INTRO_FALL + INTRO_HOP) this.intro = -1;
     if (sheetsReady()) this.draw();
     this.bubbleT += dt;
     if (this.bubbleT > 0.05) {
@@ -1790,7 +1894,9 @@ export class RoomEngine {
       this.drapesKey = r.curtains;
     }
     ctx.clearRect(0, 0, ROOM_W, ROOM_H);
-    ctx.drawImage(this.shell, 0, 0);
+    // a place puts itself together: the wall slides down from above, then the things fall in one by one
+    const wallY = this.intro >= 0 && this.intro < INTRO_WALL ? -ROOM_H * (1 - this.intro / INTRO_WALL) ** 3 : 0;
+    ctx.drawImage(this.shell, 0, wallY);
 
     // who is studying at which screen
     const actors = [this.self, ...this.remotes.values()];
@@ -1815,8 +1921,10 @@ export class RoomEngine {
     const paint = (item: PlacedItem) => {
       const b = this.boxes.get(item.id);
       if (!b) return;
+      const up = this.drop(item);
+      if (up === null) return;
       if (carried.has(item.id)) ctx.globalAlpha = 0.3;
-      this.drawItem(ctx, item, b, isLit(item));
+      this.drawItem(ctx, item, up ? { ...b, y: b.y + up } : b, isLit(item));
       ctx.globalAlpha = 1;
     };
 
@@ -1825,9 +1933,10 @@ export class RoomEngine {
     for (const item of r.items) if (layerOf(item) === 'wall' && CATALOG[item.kind].toFloor) paint(item);
     for (const item of r.items) if (layerOf(item) === 'wall' && !CATALOG[item.kind].toFloor) paint(item);
     // curtains hang behind whatever stands on the sill, so the plants stay in sight
-    if (r.curtains !== 'none') ctx.drawImage(this.drapes, 0, 0);
+    if (r.curtains !== 'none') ctx.drawImage(this.drapes, 0, wallY);
     for (const item of r.items) if (this.support.get(item.id)?.sill) paint(item);
     for (const item of r.items) if (layerOf(item) === 'ceil') paint(item);
+    if (r.place === 'cinema') this.drawDisco(ctx);
     for (const item of r.items) if (layerOf(item) === 'rug') paint(item);
 
     // a soft shadow on the floor under everything that stands there
@@ -1835,7 +1944,7 @@ export class RoomEngine {
     for (const item of r.items) {
       const l = layerOf(item);
       const sup = this.support.get(item.id);
-      if (carried.has(item.id) || !(l === 'floor' || (l === 'top' && sup?.floor))) continue;
+      if (carried.has(item.id) || !(l === 'floor' || (l === 'top' && sup?.floor)) || this.drop(item) !== 0) continue;
       const b = this.boxes.get(item.id);
       if (!b) continue;
       ctx.beginPath();
@@ -1858,9 +1967,11 @@ export class RoomEngine {
       list.push({ key, actor: a });
     }
     for (const [id, c] of this.pets) list.push({ key: c.y + 0.15, pet: id });
+    if (this.gift) list.push({ key: this.gift.y, parcel: true });
     list.sort((a, b) => a.key - b.key);
     for (const d of list) {
-      if (d.item) paint(d.item);
+      if (d.parcel) this.drawGift(ctx);
+      else if (d.item) paint(d.item);
       else if (d.actor) this.drawActor(ctx, d.actor);
       else if (d.pet) this.drawPet(ctx, d.pet);
     }
@@ -1878,7 +1989,7 @@ export class RoomEngine {
     for (const item of r.items) {
       const def = CATALOG[item.kind];
       const b = this.boxes.get(item.id);
-      if (!def?.light || !b || !(item.on ?? true) || carried.has(item.id)) continue;
+      if (!def?.light || !b || !(item.on ?? true) || carried.has(item.id) || this.drop(item) !== 0) continue;
       if (def.garland) {
         for (const g of garlandBulbs(def.garland.w, def.garland.colors)) bulbs.push({ p: { x: b.x + g.x, y: b.y + g.y }, r: def.light.r, a: 0.34, c: g.c });
         continue;
@@ -1998,12 +2109,71 @@ export class RoomEngine {
       o.fillStyle = g;
       o.fillRect(p.x - rad, p.y - rad, rad * 2, rad * 2);
     }
+    if (this.disco && r.place === 'cinema' && this.intro < 0) {
+      // the ball turns: spots of colour run over the walls and the floor
+      for (let i = 0; i < 18; i++) {
+        const a = this.time * 0.7 + (i * Math.PI * 2) / 18;
+        const front = Math.cos(a);
+        if (front <= 0) continue;
+        const x = ROOM_W / 2 + Math.sin(a) * 520;
+        const y = [96, 214, 404][i % 3] + Math.sin(i * 1.7) * 34;
+        const g = o.createRadialGradient(x, y, 1, x, y, 22);
+        g.addColorStop(0, `rgba(${DISCO_COLOURS[i % DISCO_COLOURS.length]},${0.55 * front})`);
+        g.addColorStop(1, `rgba(${DISCO_COLOURS[i % DISCO_COLOURS.length]},0)`);
+        o.fillStyle = g;
+        o.fillRect(x - 22, y - 22, 44, 44);
+      }
+    }
     o.globalCompositeOperation = 'source-over';
     this.drawParticles(o);
     if (this.editMode) this.drawEdit(o);
 
     this.vctx.imageSmoothingEnabled = false;
     this.vctx.drawImage(this.out, 0, 0, this.view.width, this.view.height);
+  }
+
+  /** The cinema's disco ball on its cord: mirror tiles, which glitter and turn when it is on. */
+  private drawDisco(ctx: CanvasRenderingContext2D) {
+    const up = this.intro < 0 ? 0 : this.fall(this.intro - INTRO_WALL - this.introOrder.size * this.introGap);
+    if (up === null) return;
+    const turn = this.disco ? Math.floor(this.time * 6) : 0;
+    const R = DISCO.r / U;
+    ctx.fillStyle = '#2b2440';
+    ctx.fillRect(DISCO.x - 1, up, 3, DISCO.y - DISCO.r);
+    for (let ty = -R; ty <= R; ty++)
+      for (let tx = -R; tx <= R; tx++) {
+        const d = tx * tx + ty * ty;
+        if (d > R * R + 1) continue;
+        const glint = this.disco && (tx * 7 + ty * 13 + turn * 3 + 400) % 9 === 0;
+        ctx.fillStyle = glint ? `rgb(${DISCO_COLOURS[(tx + ty + turn + 40) % DISCO_COLOURS.length]})` : d > R * R - 6 ? '#6b7391' : (tx + ty + turn + 40) % 2 ? '#cfd6e6' : '#9aa3bd';
+        ctx.fillRect(DISCO.x + tx * U - 1, DISCO.y + ty * U - 1 + up, U, U);
+      }
+  }
+
+  /** The parcel by the door: it falls in, then hops now and then so that it is noticed. */
+  private drawGift(ctx: CanvasRenderingContext2D) {
+    const g = this.gift!;
+    const age = this.time - g.born;
+    const hop = age % 3.2;
+    const up = this.fall(age) ?? 0;
+    const y = g.y + up - (age > 1 && hop < 0.3 ? 8 * Math.sin((Math.PI * hop) / 0.3) : 0);
+    ctx.fillStyle = 'rgba(46,30,52,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y - 1, 17, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const box = (c: string, x: number, top: number, w: number, h: number) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(g.x + x * U, y + top * U, w * U, h * U);
+    };
+    box('#b98350', -5, -8, 10, 8);
+    box('#9a6a3c', -5, -2, 10, 2);
+    box('#d6a46b', -6, -10, 12, 3);
+    box('#e0506e', -1, -10, 2, 10);
+    box('#e0506e', -6, -9, 12, 1);
+    // a bow on top
+    box('#f27a93', -3, -12, 2, 2);
+    box('#f27a93', 1, -12, 2, 2);
+    box('#e0506e', -1, -11, 2, 1);
   }
 
   /** The city outside: night and day pictures cross-fade with the hour; rain is drawn over them. */

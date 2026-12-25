@@ -6,7 +6,7 @@ import type { AvatarNet, Fur, LightMode, Pet, Place, RoomState, Status } from '.
 export type Lang = 'uk' | 'en';
 /** Age group, used only to pick the recommended amount of sleep. */
 export type AgeGroup = 'kid' | 'teen' | 'adult';
-export type PanelId = 'edit' | 'focus' | 'music' | 'schedule' | 'sleep' | 'calm' | 'help' | 'friends' | 'week' | 'settings';
+export type PanelId = 'edit' | 'focus' | 'music' | 'schedule' | 'sleep' | 'calm' | 'help' | 'friends' | 'week' | 'diary' | 'settings' | 'games';
 
 export interface Profile {
   nick: string;
@@ -415,6 +415,8 @@ interface LiveState {
   friendsTab: 'friends' | 'room' | Place | 'clubs';
   /** What is on the big screen of the cinema one is in; null when nothing was ever put on. */
   tv: TvState | null;
+  /** The cinema's disco ball: on or off, and how many times it was flipped (the higher count wins). */
+  disco: { on: boolean; n: number };
   /** The own avatar is out at a meeting place (it opened the café for friends); null at home. */
   place: Place | null;
 
@@ -464,6 +466,7 @@ export const useLive = create<LiveState>()((set, get) => ({
   friendsOnline: {},
   friendsTab: 'friends',
   tv: null,
+  disco: { on: false, n: 0 },
   place: null,
 
   openPanel: (panel) => set({ panel }),

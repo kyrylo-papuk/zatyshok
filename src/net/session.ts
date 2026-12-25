@@ -2,7 +2,9 @@ import type { AvatarNet, RoomState } from '../game/types';
 import { sanitizeNet, type FileMeta } from './safety';
 
 /** Small extra messages of a shared place: the cinema screen and the pointers of the people there. */
-export type ExtraKind = 'tv' | 'cur';
+export const EXTRA_KINDS = ['tv', 'cur', 'scr', 'fx'] as const;
+/** tv: the cinema screen, cur: a pointer, scr: who shows their screen, fx: the disco ball. */
+export type ExtraKind = (typeof EXTRA_KINDS)[number];
 export type CloseReason = 'kicked' | 'full' | 'host-left' | 'no-host' | 'error';
 
 export interface SessionEvents {
@@ -18,6 +20,8 @@ export interface SessionEvents {
   fileProgress(from: string, meta: unknown, progress: number): void;
   /** The cinema screen changed, or somebody moved their pointer; the text comes unchecked. */
   extra(kind: ExtraKind, from: string, data: unknown): void;
+  /** Somebody's screen (a cinema): the picture and sound they show. */
+  stream(from: string, stream: MediaStream): void;
   /** One other person could not be reached (usually a strict home router); the session goes on. */
   peerFailed(): void;
   closed(reason: CloseReason): void;
@@ -31,6 +35,8 @@ export interface Session {
   /** Send a file to everybody in the room, straight from browser to browser; `onProgress` gets 0…1. */
   sendFile(data: ArrayBuffer, meta: FileMeta, onProgress?: (progress: number) => void): Promise<void>;
   sendExtra(kind: ExtraKind, data: string): void;
+  /** Show a screen to everybody in the room, and to whoever comes later; `null` stops it. One at a time. */
+  shareStream(stream: MediaStream | null): void;
   kick(id: string): void;
   leave(): void;
 }
@@ -114,6 +120,8 @@ export const createLocalSession: SessionFactory = (role, code, ev) => {
       onProgress?.(1);
     },
     sendExtra: (k, d) => void post({ t: 'x', k, d }),
+    // pictures cannot travel between two tabs this way: the others see only that a screen is shown
+    shareStream: () => undefined,
     kick: (target) => void (role === 'host' && post({ t: 'kick', target })),
     leave: () => end(null),
   };

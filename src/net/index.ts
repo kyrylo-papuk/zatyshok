@@ -13,7 +13,8 @@ import { socialStatus } from './social';
 import { chatText, cleanFileMeta, cleanText, forBubble, isPicture, MAX_FILE, RateLimit, type FileMeta } from './safety';
 import { createLocalSession, type CloseReason, type Session, type SessionEvents } from './session';
 import { createTrysteroSession, MAX_PEOPLE } from './trystero';
-import { forgetTv, heardExtra, tvSet } from './tv';
+import { forgetDisco, heardDisco } from './disco';
+import { forgetTv, heardExtra, heardStream, tvSet } from './tv';
 
 /** `?net=local` swaps the real network for a same-browser channel (automated tests). */
 const LOCAL = new URLSearchParams(location.search).get('net') === 'local';
@@ -174,6 +175,7 @@ function start(role: 'host' | 'guest', code: string) {
   incoming.clear();
   forgetFiles(useLive.getState().chat);
   forgetTv();
+  forgetDisco();
   useLive.setState({ net: { status: 'connecting', role, code: role === 'guest' ? code : '' }, peers: {}, hostId: null, guestRoom: null, chat: [], unread: 0 });
   let session: Session | null = null;
   let greeted = false;
@@ -264,7 +266,12 @@ function start(role: 'host' | 'guest', code: string) {
       else URL.revokeObjectURL(file.url);
     },
     extra(kind, from, data) {
-      if (mine()) heardExtra(kind, from, data);
+      if (!mine()) return;
+      if (kind === 'fx') heardDisco(from, data);
+      else heardExtra(kind, from, data);
+    },
+    stream(from, stream) {
+      if (mine()) heardStream(from, stream);
     },
     peerFailed() {
       if (mine()) useLive.getState().showToast(t().peerFailed);
@@ -295,6 +302,7 @@ function finish(reason: CloseReason | null) {
   forgetFiles(useLive.getState().chat);
   incoming.clear();
   forgetTv();
+  forgetDisco();
   // a closed room is no longer offered to any club; whoever was in the café goes home
   useLive.setState({ net: { status: 'off', role: null, code: '' }, peers: {}, hostId: null, guestRoom: null, chat: [], unread: 0, chatOpen: false, clubShared: [], place: null });
   for (const p of PLACE_IDS) delete fresh[p];
