@@ -1,8 +1,10 @@
 // Ready-made rooms, the weather and the cat café, end to end (?net=local: same-browser channel, offline).
 //   node tools/places-test.mjs [--url=http://localhost:5173/] [--phone]
 // Anya tries the ready-made rooms and the weather; Anya and Bohdan become friends; Anya goes to the café,
-// Bohdan sees it in his friends list and joins her there; she goes home and the café closes; then she opens
-// her room, he visits, and he follows her to the café and back; at last he opens a café of his own.
+// Bohdan sees it in his friends list and joins her there; she goes home and he comes along into her room;
+// she closes the room and he is sent home; then she opens her room, he visits, and he follows her to the café,
+// straight on to the cinema (which puts itself together for him too) and back; he opens a café of his own,
+// she joins him there, and he closes it.
 import { chromium } from 'playwright-core';
 
 const base = (process.argv.find((a) => a.startsWith('--url=')) ?? '--url=http://localhost:5173/').slice(6);
@@ -94,7 +96,7 @@ const info = await a.evaluate(() => {
     };
   });
 });
-check('ten ready-made rooms', info.length === 10, info.map((p) => `${p.id}:${p.n}`).join(' '));
+check('at least ten ready-made rooms', info.length >= 10, info.map((p) => `${p.id}:${p.n}`).join(' '));
 check('every thing in them is in the catalogue', info.every((p) => !p.unknown.length), info.flatMap((p) => p.unknown).join(','));
 check('…stands inside the room', info.every((p) => !p.outside.length), info.flatMap((p) => p.outside).join(','));
 check('…and has its own id', info.every((p) => p.ids));
@@ -131,7 +133,7 @@ await a.evaluate(() => {
 const before = await live(a, 'JSON.stringify(app.room.items.map((i) => i.kind))');
 await dock(a, 0).click();
 await a.locator('.side').getByRole('radio', { name: 'Готові', exact: true }).click();
-check('the “ready-made” tab shows ten pictures', (await a.locator('.preset-tile').count()) === 10);
+check('the “ready-made” tab shows a picture for each', (await a.locator('.preset-tile').count()) === info.length);
 await a.locator('.preset-tile', { hasText: 'Космічна' }).click();
 check('the space room is put in', await until(async () => (await live(a, 'app.room.view')) === 'space' && (await live(a, 'app.room.wall')) === 'navy'));
 check('…and the room shows it', await until(async () => (await probe(a, 'e.room.wallStyle')) === 'stars' && (await probe(a, 'e.room.view')) === 'space'), await probe(a, 'e.room.wallStyle + "/" + e.room.view'));
@@ -289,12 +291,20 @@ check('…and her own room is untouched', JSON.stringify(await live(a, 'app.room
 check('…Bohdan\'s device keeps nothing of it', (await live(b, 'app.cafe ?? null')) === null);
 await closePanel(a);
 
-// Anya goes home: the café was opened only for this, so it closes
+// Anya goes home while Bohdan is in her café: he comes along, and her room stays open for him
 await cafeBtn(a).click();
-check('Anya is home again', await until(async () => (await live(a, 'live.place')) === null && (await live(a, 'live.net.status')) === 'off'));
-check('…in her own room', await until(async () => (await probe(a, 'e.room.place ?? null')) === null));
-check('Bohdan is told the café closed', await toasted('B', /Котокафе зачинилося/));
+check('Anya is home again, in her own room', await until(async () => (await live(a, 'live.place')) === null && (await probe(a, 'e.room.place ?? null')) === null));
+check('Bohdan comes along into her room', await until(async () => (await live(b, 'live.net.status')) === 'open' && (await live(b, 'live.guestRoom?.place ?? "home"')) === 'home' && (await probe(b, 'e.room.place ?? null')) === null));
+check('…which is open now, and nothing told him that anything closed', (await live(a, 'live.net.status')) === 'open' && Object.keys(await live(a, 'live.peers')).length === 1 && !toasts.B.some((t) => /зачинил/i.test(t)));
+check('…and friends no longer see her in the café', await until(async () => !(await live(b, `live.friendsOnline['${inv.code}']?.place`))));
+// she closes the room: everybody goes home, with a note
+await openFriends(a, 'Кімната');
+check('the owner is told what closing does', (await a.locator('.side').innerText()).includes('усі гості повертаються до себе додому'));
+await a.locator('.side').getByRole('button', { name: 'Зачинити кімнату' }).click();
+check('Anya closes her room', await until(async () => (await live(a, 'live.net.status')) === 'off'));
+check('…Bohdan is told, kindly', await toasted('B', /кімната зачинилась/));
 check('…and is home too', await until(async () => (await live(b, 'live.net.status')) === 'off' && (await probe(b, 'e.room.place ?? null')) === null));
+await closePanel(a);
 
 // Anya opens her room; Bohdan visits; she takes everyone to the café and back
 await openFriends(a, 'Друзі');
@@ -317,6 +327,12 @@ await press(a.locator('.side').getByRole('button', { name: 'Повернути �
 check('she brings the standard café back', await until(async () => (await live(a, 'app.cafe ?? null')) === null && (await probe(a, 'e.room.wall')) === wall0 && (await probe(a, 'e.room.items.length')) === items0));
 check('…and Bohdan sees the standard one', await until(async () => (await probe(b, 'e.room.wall')) === wall0 && (await probe(b, 'e.room.items.length')) === items0));
 await closePanel(a);
+// from the café straight on to the cinema: he comes along, and the cinema puts itself together for him as well
+await a.locator('.top-btn.is-cinema').click();
+check('she goes on to the cinema and he comes along', await until(async () => (await live(a, 'live.place')) === 'cinema' && (await live(b, 'live.guestRoom?.place')) === 'cinema'));
+const still = await b.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+check('…the cinema assembles itself in front of him too', still || (await until(async () => (await probe(b, 'e.room.place')) === 'cinema' && (await probe(b, 'e.intro')) >= 0, 4000)));
+check('…still the same session', (await live(a, 'live.net.code')) === roomCode && (await live(b, 'live.net.status')) === 'open' && Object.keys(await live(a, 'live.peers')).length === 1);
 await cafeBtn(a).click();
 check('back home, he follows her into her room', await until(async () => (await live(b, 'live.guestRoom?.place ?? null')) === null && (await probe(b, 'e.room.place ?? null')) === null));
 check('…and her room stays open', (await live(a, 'live.net.status')) === 'open' && (await live(b, 'live.net.status')) === 'open');
@@ -329,6 +345,19 @@ check('Bohdan opens a café of his own', await until(async () => (await live(b, 
 check('…having left her room', await until(async () => Object.keys(await live(a, 'live.peers')).length === 0));
 check('…and Anya sees him there', await until(async () => (await live(a, `live.friendsOnline['${inv.code}']?.place`)) === 'cafe'));
 check('…his café is the standard one and his to rearrange', (await probe(b, 'e.room.wall')) === wall0 && !(await dock(b, 0).isDisabled()));
+
+// Anya joins him there; he closes the café and she is sent home with a note
+await openFriends(a, 'Друзі');
+await a.locator('.side').getByRole('button', { name: 'Приєднатися' }).click();
+check('Anya joins Bohdan in his café', await until(async () => (await live(a, 'live.net.role')) === 'guest' && (await live(a, 'live.guestRoom?.place')) === 'cafe' && Object.keys(await live(b, 'live.peers')).length === 1, 8000));
+await closePanel(a);
+await openFriends(b, 'Котокафе');
+await b.locator('.side .close-place').scrollIntoViewIfNeeded();
+await press(b.locator('.side .close-place'));
+check('Bohdan closes his café and is home', await until(async () => (await live(b, 'live.place')) === null && (await live(b, 'live.net.status')) === 'off' && (await probe(b, 'e.room.place ?? null')) === null));
+check('…Anya is told the café closed', await toasted('A', /Котокафе зачинилося/));
+check('…and is home too', await until(async () => (await live(a, 'live.net.status')) === 'off' && (await probe(a, 'e.room.place ?? null')) === null));
+await closePanel(b);
 
 if (phone) {
   // on a narrow screen the café button keeps just its icon, and the top bar still fits

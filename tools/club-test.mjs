@@ -48,6 +48,13 @@ const live = (p, f) => p.evaluate((src) => {
 // ---- Anya: the clubs tab, her interests, a new club
 await a.goto(base + q('a'));
 await a.waitForSelector('.dock');
+// clubs are kept out of the release: they are there only in a build made with VITE_CLUBS=1
+if (!(await a.evaluate(() => window.__places.clubs))) {
+  const hasTab = await a.locator('.dock .dock-btn').nth(7).click().then(() => a.getByRole('radio', { name: 'Клуби', exact: true }).count());
+  console.log(hasTab ? '  FAIL the clubs tab shows although clubs are off' : 'SKIP: clubs are not in this build (VITE_CLUBS=1 brings them back); no clubs tab is shown');
+  await browser.close();
+  process.exit(hasTab ? 1 : 0);
+}
 await a.locator('.dock .dock-btn').nth(7).click();
 await a.getByRole('radio', { name: 'Клуби', exact: true }).click();
 const onChips = await a.locator('.interest.on').count();

@@ -1,11 +1,22 @@
 Audio used in this app. Everything here was released by its author under CC0 1.0 (public domain dedication);
-credit is not required but given gladly. All files were downloaded from OpenGameArt.org on 2026-12-09.
+credit is not required but given gladly. All files were downloaded from OpenGameArt.org on 2026-12-09
+(vaporware, november-snow and disco on 2026-12-26).
 
 MUSIC  (public/audio/music)
-  a-cup-of-tea.mp3, cat-cafe.mp3, countryside.mp3, florist.mp3, morning-rain.mp3, oceanside.mp3, rainy-forest.mp3
+  a-cup-of-tea.mp3, countryside.mp3, florist.mp3, morning-rain.mp3, oceanside.mp3, rainy-forest.mp3
       from "lofi Compilation" by TAD - https://opengameart.org/content/lofi-compilation - CC0
   chill-lofi.mp3
       "Chill lofi inspired" by omfgdude - https://opengameart.org/content/chill-lofi-inspired - CC0
+  vaporware.mp3
+      "Calm Piano 1 (Vaporware)" by The Cynic Project (cynicmusic.com / pixelsphere.org)
+      - https://opengameart.org/content/calm-piano-1-vaporware - CC0 (re-encoded at 160 kbit/s)
+  november-snow.mp3
+      "November Snow" by The Cynic Project (cynicmusic.com / pixelsphere.org)
+      - https://opengameart.org/content/november-snow - CC0 (re-encoded at 128 kbit/s)
+  disco.mp3   (plays in the cinema while the disco ball is on)
+      "Funky Disco Beats to Boogie/Woogie to" by Fupi
+      - https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to - CC0
+      (converted from OGG to MP3, 1 dB quieter)
 
 AMBIENT SOUNDS  (public/audio/ambient)
   rain.mp3   "Rain (loopable)", loop 3, by Ylmir - https://opengameart.org/content/rain-loopable - CC0

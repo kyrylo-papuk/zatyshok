@@ -73,7 +73,7 @@ const logA = await a.locator('.chat-log').innerText();
 const logB = await b.locator('.chat-log').innerText();
 check('owner reads the guest\'s message', logA.includes('Повчимось разом'));
 check('guest reads the owner\'s message', logB.includes('Так!'));
-check('the message arrives as written', logB.includes('093 123 45 67') && logB.includes('www.example.com') && !logB.includes('•••'), logB.split('\n').slice(-2).join(' | '));
+check('the phone number and the link are hidden on the way', !logB.includes('093 123') && !logB.includes('example.com') && logB.includes('•••'), logB.split('\n').slice(-2).join(' | '));
 check('speech bubble shows over the avatar', (await a.locator('.who-say').allTextContents()).some((t) => t.includes('Повчимось')));
 
 // --- the guest sits down; the owner sees it

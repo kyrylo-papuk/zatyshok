@@ -28,6 +28,7 @@ import hand from 'pixelarticons/svg/hand.svg?raw';
 import headphone from 'pixelarticons/svg/headphone.svg?raw';
 import heart from 'pixelarticons/svg/heart.svg?raw';
 import home from 'pixelarticons/svg/home.svg?raw';
+import dance from 'pixelarticons/svg/human-arms-up.svg?raw';
 import hourglass from 'pixelarticons/svg/hourglass.svg?raw';
 import human from 'pixelarticons/svg/human.svg?raw';
 import image from 'pixelarticons/svg/image.svg?raw';
@@ -73,11 +74,18 @@ import gift from 'pixelarticons/svg/gift.svg?raw';
 import lock from 'pixelarticons/svg/lock.svg?raw';
 import monitor from 'pixelarticons/svg/monitor.svg?raw';
 import save from 'pixelarticons/svg/save.svg?raw';
+import micOff from 'pixelarticons/svg/mic-off.svg?raw';
+import webcam from 'pixelarticons/svg/webcam.svg?raw';
+import expand from 'pixelarticons/svg/expand.svg?raw';
+import collapse from 'pixelarticons/svg/collapse.svg?raw';
+import unlock from 'pixelarticons/svg/unlock.svg?raw';
 
 export const ICONS = {
+  dance,
   arrowLeft, arrowRight, attachment, bed, bell, bookOpen, calendar, camera, chart, check, chevronLeft, chevronRight, clock, close, cloud, coffee, copy, door, download,
   externalLink, file, fire, globe, hand, headphone, heart, home, hourglass, human, image, info, leaf, lightbulb, link, logout, message, mic, minus,
   moon, music, notes, pause, pencil, phone, play, plus, redo, reload, send, share, shield, sliders, smile, sofa, sparkles, star, sun, target, trash, trophy, upload,
   userPlus, users, video, scale, volume, volumeOff, wind, zap, gamepad, gift, lock, monitor, save,
+  micOff, webcam, expand, collapse, unlock,
 };
 export type IconName = keyof typeof ICONS;

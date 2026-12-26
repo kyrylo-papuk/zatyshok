@@ -14,19 +14,25 @@ const L = {
     nick: 'Нікнейм',
     save: 'Зберегти',
     saved: 'Збережено',
-    age: 'Вік (для порад про сон)',
-    ages: { kid: 'до 13', teen: '13–17', adult: '18+' } as Record<AgeGroup, string>,
+    age: 'Вік (для порад про сон і тривалості фокусу)',
+    ages: { kid: '11–13', teen: '14–15', adult: '16–17' } as Record<AgeGroup, string>,
+    notify: 'Сповіщення',
+    quiet: 'Тихий режим: вимкнути всі сповіщення',
+    nLessons: 'Нагадування про уроки',
+    nLines: 'Репліки персонажа: він думає й говорить сам',
+    nFriends: 'Повідомлення про друзів: хто зʼявився, зайшов чи вийшов',
+    nChat: 'Лічильник і звук нових повідомлень у чаті',
+    notifyHint: 'Кожне можна вимкнути окремо. Таймер фокусу, який ти вмикаєш самостійно, усе одно скаже, коли час вийшов.',
     lang: 'Мова',
     life: 'Жива кімната',
-    autoLife: 'Персонаж сам ходить кімнатою, чимось займається і нагадує про уроки',
-    kindness: 'Теплі сюрпризи: літачок за вікном, котик, добрі слова',
+    autoLife: 'Персонаж сам ходить кімнатою й чимось займається',
+    kindness: 'Теплі сюрпризи: літачок за вікном, котик, посилка, добрі слова',
     lifeHint: 'Якщо посадиш персонажа сам, він сидітиме, поки не піднімеш. Друзі в гостях бачать, куди він іде, але не бачать його думок і сюрпризів.',
     screen: 'Екран',
     keepAwake: 'Не гасити екран, поки йде фокус або кімната відкрита для друзів',
     awakeHint: 'Коли телефон гасить екран, сторінка засинає: таймер не видно, а друзі втрачають звʼязок із кімнатою. Працює не в усіх браузерах.',
     chat: 'Чат',
-    chatSafe: 'Безпечний чат: ховати посилання, номери телефонів і лайку',
-    chatHint: 'Зазвичай у чаті з друзями можна писати що завгодно й надсилати файли. З цим перемикачем посилання, телефони й лайка ховаються на цьому пристрої — і в тому, що ти пишеш, і в тому, що пишуть тобі.',
+    chatHint: 'У чаті — лише текст і смайлики. Лайка, посилання й номери телефонів ховаються самі: і в тому, що ти пишеш, і в тому, що пишуть тобі.',
     data: 'Мої дані',
     dataText: 'Кімната, розклад, сон і статистика зберігаються тільки в цьому браузері на цьому пристрої. Ми нічого не збираємо і не бачимо. Якщо очистити дані браузера, вони зникнуть.',
     resetRoom: 'Повернути стандартну кімнату',
@@ -48,19 +54,25 @@ const L = {
     nick: 'Nickname',
     save: 'Save',
     saved: 'Saved',
-    age: 'Age (for sleep tips)',
-    ages: { kid: 'under 13', teen: '13–17', adult: '18+' } as Record<AgeGroup, string>,
+    age: 'Age (for sleep tips and the length of focus rounds)',
+    ages: { kid: '11–13', teen: '14–15', adult: '16–17' } as Record<AgeGroup, string>,
+    notify: 'Notifications',
+    quiet: 'Quiet mode: switch every notification off',
+    nLessons: 'Lesson reminders',
+    nLines: 'My character’s remarks: it thinks and talks by itself',
+    nFriends: 'Notes about friends: who came online, came in or left',
+    nChat: 'The count and sound of new chat messages',
+    notifyHint: 'Each one can be switched off on its own. A focus timer you start yourself still tells you when the time is up.',
     lang: 'Language',
     life: 'A living room',
-    autoLife: 'My character walks about the room, keeps busy and reminds me of lessons',
-    kindness: 'Warm surprises: a plane outside, a cat, kind words',
+    autoLife: 'My character walks about the room and keeps busy',
+    kindness: 'Warm surprises: a plane outside, a cat, a parcel, kind words',
     lifeHint: 'If you sit your character down yourself, it stays there until you get it up. Friends who visit see where it goes, but not its thoughts or the surprises.',
     screen: 'Screen',
     keepAwake: 'Keep the screen on while a focus timer runs or the room is open to friends',
     awakeHint: 'When a phone turns its screen off, the page goes to sleep: the timer is out of sight and friends lose the connection to the room. Not every browser supports this.',
     chat: 'Chat',
-    chatSafe: 'Safe chat: hide links, phone numbers and swear words',
-    chatHint: 'Normally you can write anything in the chat with friends and send files. With this switch, links, phone numbers and swear words are hidden on this device — both in what you write and in what is written to you.',
+    chatHint: 'The chat is text and emoji only. Swear words, links and phone numbers are hidden by themselves, both in what you write and in what is written to you.',
     data: 'My data',
     dataText: 'Your room, schedule, sleep log and statistics are kept only in this browser on this device. We collect and see nothing. Clearing the browser data removes them.',
     resetRoom: 'Restore the default room',
@@ -86,7 +98,12 @@ export function SettingsPanel() {
   const profile = useApp((s) => s.profile);
   const autoLife = useApp((s) => s.autoLife);
   const kindness = useApp((s) => s.kindness);
-  const chatSafe = useApp((s) => s.chatSafe);
+  const notify = useApp((s) => s.notify);
+  const quiet = !kindness && !notify.lessons && !notify.lines && !notify.friends && !notify.chat;
+  const setAll = (on: boolean) => {
+    useApp.getState().setKindness(on);
+    useApp.getState().setNotify({ lessons: on, lines: on, friends: on, chat: on });
+  };
   const keepAwake = useApp((s) => s.keepAwake);
   const [nick, setNick] = useState(profile.nick);
   const toast = useLive.getState().showToast;
@@ -143,19 +160,41 @@ export function SettingsPanel() {
           <input type="checkbox" className="nes-checkbox" checked={autoLife} onChange={(e) => useApp.getState().setAutoLife(e.target.checked)} />
           <span>{t.autoLife}</span>
         </label>
-        <label className="check-row">
-          <input type="checkbox" className="nes-checkbox" checked={kindness} onChange={(e) => useApp.getState().setKindness(e.target.checked)} />
-          <span>{t.kindness}</span>
-        </label>
         <p className="small muted">{t.lifeHint}</p>
       </Card>
 
-      <Card title={t.chat}>
-        <label className="check-row">
-          <input type="checkbox" className="nes-checkbox" checked={chatSafe} onChange={(e) => useApp.getState().setChatSafe(e.target.checked)} />
-          <span>{t.chatSafe}</span>
+      <Card title={t.notify}>
+        <label className="check-row notify-quiet">
+          <input type="checkbox" className="nes-checkbox" checked={quiet} onChange={(e) => setAll(!e.target.checked)} />
+          <span>{t.quiet}</span>
         </label>
-        <p className="small muted">{t.chatHint}</p>
+        <label className="check-row notify-lessons">
+          <input type="checkbox" className="nes-checkbox" checked={notify.lessons} onChange={(e) => useApp.getState().setNotify({ lessons: e.target.checked })} />
+          <span>{t.nLessons}</span>
+        </label>
+        <label className="check-row notify-kindness">
+          <input type="checkbox" className="nes-checkbox" checked={kindness} onChange={(e) => useApp.getState().setKindness(e.target.checked)} />
+          <span>{t.kindness}</span>
+        </label>
+        <label className="check-row notify-lines">
+          <input type="checkbox" className="nes-checkbox" checked={notify.lines} onChange={(e) => useApp.getState().setNotify({ lines: e.target.checked })} />
+          <span>{t.nLines}</span>
+        </label>
+        <label className="check-row notify-friends">
+          <input type="checkbox" className="nes-checkbox" checked={notify.friends} onChange={(e) => useApp.getState().setNotify({ friends: e.target.checked })} />
+          <span>{t.nFriends}</span>
+        </label>
+        <label className="check-row notify-chat">
+          <input type="checkbox" className="nes-checkbox" checked={notify.chat} onChange={(e) => useApp.getState().setNotify({ chat: e.target.checked })} />
+          <span>{t.nChat}</span>
+        </label>
+        <p className="small muted">{t.notifyHint}</p>
+      </Card>
+
+      <Card title={t.chat}>
+        <p className="small" style={{ margin: 0 }}>
+          {t.chatHint}
+        </p>
       </Card>
 
       <Card title={t.screen}>

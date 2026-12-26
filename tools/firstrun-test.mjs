@@ -23,7 +23,7 @@ check('cannot enter without a nickname', await p.getByRole('button', { name: 'З
 await p.screenshot({ path: 'shots/first-1-welcome.png' });
 await p.locator('#nick').fill('Сонечко');
 await p.locator('.avatar-opt').nth(2).click();
-await p.getByRole('radio', { name: 'до 13' }).click();
+await p.getByRole('radio', { name: '11–13' }).click();
 await p.getByRole('button', { name: 'Зайти в кімнату' }).click();
 await p.waitForSelector('.dock');
 await p.waitForTimeout(1200);

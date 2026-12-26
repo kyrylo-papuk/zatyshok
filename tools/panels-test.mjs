@@ -115,10 +115,13 @@ if (slow) {
 
 // ---------------------------------------------------------------- help
 await dock(page, 6);
-const tels = await page.locator('.panel a[href^="tel:"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
-check('help: 112 and 103 are always visible', tels.includes('tel:112') && tels.includes('tel:103'), tels.join(' '));
+// a phone gets buttons that ring; a computer cannot ring, so it shows the numbers to dial on a phone
+const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+const tels = touch ? await page.locator('.panel a[href^="tel:"]').evaluateAll((a) => a.map((x) => x.getAttribute('href').slice(4))) : await page.locator('.panel .sos-btn b').allTextContents();
+check('help: 112 and 103 are always visible', tels.includes('112') && tels.includes('103'), tels.join(' '));
+if (!touch) check('help: on a computer the numbers are not links that cannot ring', (await page.locator('.panel a[href^="tel:"]').count()) === 0 && ((await page.locator('.panel .tel-note').textContent()) ?? '').includes('на телефоні'));
 await page.getByRole('button', { name: 'Мені зараз дуже погано' }).click();
-check('help: "I feel really bad" opens a card with the child helpline', (await page.locator('.panel .card-warm a[href="tel:116111"]').count()) === 1);
+check('help: "I feel really bad" opens a card with the child helpline', (await page.locator(touch ? '.panel .card-warm a[href="tel:116111"]' : '.panel .card-warm .tel-num').count()) === 1);
 await page.screenshot({ path: 'shots/t-help-bad.png' });
 const outLinks = await page.locator('.panel a[target=_blank]').evaluateAll((a) => a.map((x) => [x.getAttribute('href'), x.getAttribute('rel')]));
 check('help: outside links are https and open safely', outLinks.length > 0 && outLinks.every(([h, r]) => h.startsWith('https://') && r === 'noopener noreferrer'), `${outLinks.length} links`);

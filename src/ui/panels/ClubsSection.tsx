@@ -3,7 +3,7 @@ import { PLACES } from '../../game/places';
 import type { Status } from '../../game/types';
 import { pick, useLang, useTr } from '../../i18n';
 import { openRoom, refreshSelf, visit } from '../../net';
-import { clubLink, newClub, parseClubLink, shareRoomWith } from '../../net/social';
+import { clubLink, CLUBS, newClub, parseClubLink, shareRoomWith } from '../../net/social';
 import { INTEREST, INTERESTS, MAX_INTERESTS } from '../../social/interests';
 import { MAX_CLUBS, useApp, useLive, type Club } from '../../state/store';
 import { AvatarPic, Btn, Card, cx, Icon } from '../kit';
@@ -13,7 +13,7 @@ import { GoogleClassesCard } from './GoogleCards';
 const L = {
   uk: {
     mine: 'Мої інтереси',
-    mineHint: (n: number) => `Обери до ${n}. Їх бачать друзі в клубах і коли ви в гостях одне в одного.`,
+    mineHint: (n: number) => `Обери до ${n}. Їх бачать твої друзі й ті, з ким ви в одній кімнаті.`,
     change: 'Змінити',
     done: 'Готово',
     lead: 'Клуб — це друзі зі спільним інтересом. Тут видно, хто з клубу зараз онлайн, і можна піти до них у гості.',
@@ -51,7 +51,7 @@ const L = {
   },
   en: {
     mine: 'My interests',
-    mineHint: (n: number) => `Pick up to ${n}. Friends see them in clubs and when you visit each other.`,
+    mineHint: (n: number) => `Pick up to ${n}. Your friends and the people in the same room see them.`,
     change: 'Change',
     done: 'Done',
     lead: 'A club is friends who share an interest. Here you see who from the club is online, and you can visit them.',
@@ -115,6 +115,8 @@ export function clubTitle(c: Club, lang: 'uk' | 'en'): string {
 
 /** Join a club from its link; says how it went. */
 export function joinClubLink(input: string, lang: 'uk' | 'en'): boolean {
+  // clubs are not in this release: an old club link does nothing
+  if (!CLUBS) return false;
   const t = L[lang];
   const toast = useLive.getState().showToast;
   const c = parseClubLink(input);

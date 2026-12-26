@@ -27,6 +27,11 @@ CHANGES MADE
   outline colour was changed from brown-black (#322b28) to a soft plum (#2b2233). While the app runs,
   wood, fabric and flower-pot colours are swapped for the colours a student picks, and the shade of a
   lamp that is switched off is drawn grey.
+- pH64, put together or drawn for this app (also in assets/atlas.png): the wide desk is the pack's desk with
+  drawers made longer; the server is the pack's three server units stacked; the gaming PC is the pack's PC
+  tower recoloured dark with three lit fans; the cabinet with flasks is the pack's open bookcase with small
+  glassware drawn on its shelves. The flasks, test tubes, microscope, globe, guitar, keyboard, headphones and
+  gamepad are new small drawings made for this app in the pack's colours (no third-party art).
 - LPC (assets/lpc.png, assets/chars/*.png): sprites were cut out of the original sheets and packed into
   one image; character sheets were reduced to the walk, idle, sit and emote rows. Besides the four cats
   of the pack, four more coats (grey, cream, smoky, lilac) were made by swapping the three fur colours of
@@ -35,13 +40,14 @@ CHANGES MADE
 - Window views (assets/views/<view>-<part>.png): the layers of each background were laid over each
   other back to front and cut to the shape of the window (some repeated side by side to make them wide
   enough); "sky" holds the far layers and "land" the near ones. In "Urban Landscape" (the city by day)
-  the sky was recoloured to a clear blue and the teal buildings to lilac greys. In "Warped City" only
-  the sky and the far skyline are used. In the app the day and night pictures are cross-faded by the
+  the sky was recoloured to a clear blue and the teal buildings to lilac greys. In the two city views the night pictures were
+  made calmer: the neon colours were replaced by soft navy buildings with warm dim windows and the night
+  sky was given less colour and contrast. In the app the day and night pictures are cross-faded by the
   time of day, darkened at night when a pack has no night version, and tinted at sunset.
 
 DRAWN BY THE APP ITSELF (no art pack)
 The wall (with its patterns: stripes, boards, panels, brick, stars), the floor (boards, carpet, tiles),
-the window frame and sill, the curtains, the rugs, the strings of lights, the glow of screens, the light
+the window frame and sill, the curtains, the rugs and their patterns, the strings of lights, the glow of screens, the light
 of lamps and the time-of-day colouring are painted by the app's own code as plain shapes on the same
 pixel grid. So is the weather outside the window: rain streaks and drops on the glass, snowflakes, frost
 in the corners of the panes and snow on the ledge. So are the cat café's sign with cat ears and its chalk
@@ -60,7 +66,7 @@ You may copy and adapt the changed images on these terms, with the same credits 
   assets/views/city-night-*.png, village-*, mountains-*, forest-*, river-*, fields-*, sea-*,
   winter-*, underwater-*                OGA-BY 3.0
   assets/views/desert-*                 CC-BY 4.0
-  assets/views/city-sky.png, city-land.png, skyline-*, dusk-*, space-*, cyberpunk-*   CC0 1.0
+  assets/views/city-sky.png, city-land.png, skyline-*, dusk-*, space-*   CC0 1.0
 This covers the art only: the licences above do not apply to the program code of the app.
 
 Thank you to every artist listed here.
@@ -180,12 +186,6 @@ Source: https://opengameart.org/content/space-background-3
 Author: Luis Zuno (@ansimuz)
 Licence: CC0 1.0 ("Artwork created by Luis Zuno (@ansimuz) ... CC0")
 Used: all five layers, the two planets placed as in the author's preview.
-
-==== Warped City ====  (view "Неонове місто" / Neon city)
-Source: https://opengameart.org/content/warped-city
-Author: Luis Zuno (@ansimuz)
-Licence: CC0 1.0 ("Credit is not required but appreciated.")
-Used: the sky and the far skyline (bg-1, bg-2).
 
 ==== Underwater World Pixel Background ====  (view "Під водою" / Under water)
 Source: https://opengameart.org/content/underwater-world-pixel-background

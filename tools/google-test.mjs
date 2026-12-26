@@ -121,6 +121,13 @@ async function open(profile, { gcid = true } = {}) {
   return { page, seen };
 }
 const dock = (page, i) => page.locator('.dock .dock-btn').nth(i).click();
+/** Does this build have the clubs tab? (`open`: look with the friends panel opened for it, then closed again.) */
+const clubsTab = async (page, open = false) => {
+  if (open) await dock(page, 7);
+  const n = await page.getByRole('radio', { name: 'Клуби', exact: true }).count();
+  if (open) await page.locator('.panel-x').click();
+  return n > 0;
+};
 const settings = (page) => page.locator('.top-btn[aria-label="Налаштування"]').click();
 const app = (page, f) => page.evaluate((src) => new Function('app', `return (${src})`)(window.__stores.app.getState()), f);
 const asked = (page) => page.evaluate(() => window.__gsi?.asked ?? []);
@@ -137,8 +144,10 @@ const visible = (loc, ms = 4000) => loc.first().waitFor({ timeout: ms }).then(()
     await dock(page, 3);
     const inSchedule = await page.locator('.g-off').count();
     await dock(page, 7);
-    await page.getByRole('radio', { name: 'Клуби', exact: true }).click();
-    check('…and so do the schedule and the clubs, with no Google button anywhere', inSchedule === 1 && (await page.locator('.g-off').count()) === 1 && !(await page.locator('.g-cal, .g-classes').count()));
+    // clubs are out of the release (VITE_CLUBS=1 brings them back): then the friends tab simply has no Google card
+    const clubs = await clubsTab(page);
+    if (clubs) await page.getByRole('radio', { name: 'Клуби', exact: true }).click();
+    check('…and so does the schedule (and the clubs, when the build has them), with no Google button anywhere', inSchedule === 1 && (await page.locator('.g-off').count()) === (clubs ? 1 : 0) && !(await page.locator('.g-cal, .g-classes').count()));
     check('…createMeet() gives null and nothing leaves the page', (await page.evaluate(() => window.__google.createMeet())) === null && !seen.outside.length, seen.outside.join(' '));
   }
   await page.context().close();
@@ -190,19 +199,24 @@ await page.locator('.g-work').scrollIntoViewIfNeeded();
 await page.screenshot({ path: `shots/test/google${phone ? '-phone' : ''}-2-schedule.png` });
 
 // ---------------------------------------------------------------- classes → clubs
+// (clubs are out of the release: without them the classes card is on the friends tab and only lists classmates)
+const withClubs = await clubsTab(page, true);
 const makeClassClub = async (p) => {
   await dock(p, 7);
-  await p.getByRole('radio', { name: 'Клуби', exact: true }).click();
+  if (withClubs) await p.getByRole('radio', { name: 'Клуби', exact: true }).click();
   await p.locator('.g-classes').click();
   await visible(p.locator('.g-class'));
+  if (!withClubs) return [];
   await p.locator('.g-class').first().locator('.g-club').click();
   await p.waitForTimeout(300);
   return app(p, 'app.clubs.map(({ code, interest, name }) => ({ code, interest, name }))');
 };
 const clubs = await makeClassClub(page);
 check('classes: both courses are listed', (await page.locator('.g-class').count()) === 2 && ((await page.locator('.g-class').first().textContent()) ?? '').includes('9-Б Алгебра'));
-check('"make a class club" adds a club named after the course', clubs.length === 1 && /^[a-z0-9]{8,24}$/.test(clubs[0].code) && clubs[0].name === '9-Б Алгебра', JSON.stringify(clubs));
-check('…it shows among the clubs, and the button turns into "the club is there"', (await page.locator('.card h3', { hasText: '9-Б Алгебра' }).count()) === 1 && ((await page.locator('.g-class').first().textContent()) ?? '').includes('вже є') && (await page.locator('.g-class').first().locator('.g-club').count()) === 0);
+if (withClubs) {
+  check('"make a class club" adds a club named after the course', clubs.length === 1 && /^[a-z0-9]{8,24}$/.test(clubs[0].code) && clubs[0].name === '9-Б Алгебра', JSON.stringify(clubs));
+  check('…it shows among the clubs, and the button turns into "the club is there"', (await page.locator('.card h3', { hasText: '9-Б Алгебра' }).count()) === 1 && ((await page.locator('.g-class').first().textContent()) ?? '').includes('вже є') && (await page.locator('.g-class').first().locator('.g-club').count()) === 0);
+} else check('without clubs in the build, a class offers no club button and no club is made', !(await page.locator('.g-club:visible').count()) && (await app(page, 'app.clubs.length')) === 0);
 await page.locator('.g-class').first().locator('summary').click();
 await visible(page.locator('.g-mate'));
 const mates = await page.locator('.g-class').first().locator('.g-mate').allTextContents();
@@ -215,10 +229,12 @@ await page.screenshot({ path: `shots/test/google${phone ? '-phone' : ''}-3-class
 const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 check('the cards fit the screen', !wide);
 
-const two = await open('g2' + run);
-const clubs2 = await makeClassClub(two.page);
-check('a classmate who does the same on another device lands in the same club', clubs2.length === 1 && clubs2[0].code === clubs[0].code, `${clubs[0]?.code} / ${clubs2[0]?.code}`);
-await two.page.context().close();
+if (withClubs) {
+  const two = await open('g2' + run);
+  const clubs2 = await makeClassClub(two.page);
+  check('a classmate who does the same on another device lands in the same club', clubs2.length === 1 && clubs2[0].code === clubs[0].code, `${clubs[0]?.code} / ${clubs2[0]?.code}`);
+  await two.page.context().close();
+}
 
 // ---------------------------------------------------------------- Meet
 const meet = await page.evaluate(() => window.__google.createMeet());

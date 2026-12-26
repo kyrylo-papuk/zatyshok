@@ -1,6 +1,6 @@
 import type { AvatarNet, RoomState } from '../game/types';
-import { MAX_FILE, sanitizeNet, type FileMeta } from './safety';
-import { EXTRA_KINDS, type CloseReason, type ExtraKind, type SessionFactory } from './session';
+import { sanitizeNet, type FileMeta } from './safety';
+import { EXTRA_KINDS, STREAM_KINDS, type CloseReason, type ExtraKind, type SessionFactory, type StreamKind } from './session';
 
 /**
  * Real visits: browsers connect to each other directly (WebRTC). Public Nostr relays are used only
@@ -36,8 +36,8 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
   let sendFile: ((data: ArrayBuffer, meta: FileMeta, onProgress?: (progress: number) => void) => Promise<void>) | null = null;
   let sendExtra: ((kind: ExtraKind, data: string) => void) | null = null;
   const extras: Partial<Record<ExtraKind, (data: string) => void>> = {};
-  let shown: MediaStream | null = null;
-  let shareStream: ((stream: MediaStream | null) => void) | null = null;
+  const shown: Partial<Record<StreamKind, MediaStream>> = {};
+  let setStream: ((kind: StreamKind, stream: MediaStream | null) => void) | null = null;
   let ban: ((id: string) => void) | null = null;
   let timer = 0;
   let lastSent = 0;
@@ -92,8 +92,8 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
         },
       });
     };
-    // a file bigger than the limit is refused before it starts to arrive
-    file.onReceive((ctx) => ctx.byteLength <= MAX_FILE + 4096);
+    // the chat is text only now: a file somebody still sends (an older version of the app) is refused before it starts to arrive
+    file.onReceive(() => false);
     file.onReceiveProgress((p, ctx) => ev.fileProgress(ctx.userId, ctx.metadata, p));
     file.onMessage((data, ctx) => ev.file(ctx.userId, data, ctx.metadata));
     writeLayout = () => {
@@ -120,14 +120,22 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
       extras[k] = (data) => void action.send(data).catch(() => undefined);
     }
     sendExtra = (k, data) => extras[k]?.(data);
-    // a shown screen goes to everybody here, and to each person who comes in later
-    shareStream = (stream) => {
-      if (shown && shown !== stream) room.removeStream(shown);
-      shown = stream;
-      if (stream) void room.addStream(stream).catch(() => undefined);
+    // a shown screen, a voice, a camera: each goes to everybody here, and to each person who comes in later
+    setStream = (kind, stream) => {
+      const old = shown[kind];
+      if (old && old !== stream) room.removeStream(old);
+      if (stream) shown[kind] = stream;
+      else delete shown[kind];
+      if (stream && stream !== old) void room.addStream(stream, { metadata: { k: kind } }).catch(() => undefined);
     };
-    room.onUserJoin((ctx) => shown && void room.addStream(shown, { target: ctx.userId }).catch(() => undefined));
-    room.onPeerStream((stream, ctx) => ev.stream(ctx.userId, stream));
+    room.onUserJoin((ctx) => {
+      for (const k of STREAM_KINDS) if (shown[k]) void room.addStream(shown[k], { target: ctx.userId, metadata: { k } }).catch(() => undefined);
+    });
+    room.onPeerStream((stream, ctx) => {
+      // a stream without a label comes from an older version of the app, which could only show screens
+      const k = (ctx.metadata as { k?: unknown } | undefined)?.k;
+      ev.stream(ctx.userId, stream, STREAM_KINDS.includes(k as StreamKind) ? (k as StreamKind) : 'scr');
+    });
     room.onPeerJoin((ctx) => sendSelf?.(ctx.peerId), { replay: true });
     room.onPeerLeave((ctx) => {
       // the same person may still be here from another tab
@@ -198,7 +206,7 @@ export const createTrysteroSession: SessionFactory = (role, code, ev) => {
     sendChat: (text) => sendChat?.(text),
     sendFile: (data, meta, onProgress) => (sendFile ? sendFile(data, meta, onProgress) : Promise.reject(new Error('not connected yet'))),
     sendExtra: (k, d) => sendExtra?.(k, d),
-    shareStream: (s) => shareStream?.(s),
+    setStream: (k, s) => setStream?.(k, s),
     kick: (id) => ban?.(id),
     leave: () => end(null),
   };

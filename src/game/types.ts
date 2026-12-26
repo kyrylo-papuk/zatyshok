@@ -78,6 +78,10 @@ export interface AvatarNet {
   until?: number;
   /** Time of the last cheer, ms since epoch. */
   emote?: number;
+  /** Dancing: which of the dances (1…5). */
+  dance?: number;
+  /** When they took the seat or bed they are using, ms since epoch (two on one seat: the earlier one keeps it). */
+  sat?: number;
   /** Last chat line, shown as a speech bubble. */
   say?: { t: string; at: number };
   /** What they like (ids from social/interests.ts), shown to the others in the room. */

@@ -97,7 +97,7 @@ export function ItemPic({ kind, item, box = 56 }: { kind: string; item?: Partial
     !def || !ready
       ? null
       : def.rug
-        ? rugCanvas(def.rug.w, def.rug.h, def.rug.shape, fabricOf(def, it) ?? 'lavender')
+        ? rugCanvas(def.rug.w, def.rug.h, def.rug.shape, fabricOf(def, it) ?? 'lavender', def.rug.pattern)
         : def.garland
           ? garlandCanvas(def.garland.w, def.garland.colors, it.on !== false)
           : spriteCanvas(spriteOf(def, it, true), { wood: woodOf(def, it), fabric: fabricOf(def, it), off: !!def.light && it.on === false });

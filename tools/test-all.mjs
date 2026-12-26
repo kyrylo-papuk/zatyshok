@@ -38,6 +38,14 @@ const TESTS = [
   ['fun-phone', 'fun-test.mjs', '--phone'],
   ['diary', 'diary-test.mjs'],
   ['diary-phone', 'diary-test.mjs', '--phone'],
+  ['engine', 'engine-test.mjs'],
+  ['hard', 'hard-test.mjs'],
+  ['care', 'care-test.mjs'],
+  ['care-phone', 'care-test.mjs', '--phone'],
+  ['social', 'social-test.mjs'],
+  ['social-phone', 'social-test.mjs', '--phone'],
+  ['voice', 'voice-test.mjs'],
+  ['voice-phone', 'voice-test.mjs', '--phone'],
 ].filter(([name]) => !only.length || only.some((o) => name === o || name.startsWith(o + '-')));
 
 // the app has to be running at the address

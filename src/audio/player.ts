@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useApp } from '../state/store';
+import { useApp, useLive } from '../state/store';
 
 /** Music shipped with the app. All tracks are CC0 (public domain) — see public/audio/CREDITS.txt. */
 export interface Track {
@@ -9,14 +9,27 @@ export interface Track {
 }
 export const TRACKS: Track[] = [
   { file: 'a-cup-of-tea.mp3', title: 'A Cup of Tea', by: 'TAD' },
-  { file: 'cat-cafe.mp3', title: 'Cat Caffe', by: 'TAD' },
+  { file: 'vaporware.mp3', title: 'Vaporware (Calm Piano)', by: 'The Cynic Project' },
   { file: 'chill-lofi.mp3', title: 'Chill Lofi Inspired', by: 'omfgdude' },
   { file: 'florist.mp3', title: 'Florist', by: 'TAD' },
   { file: 'countryside.mp3', title: 'Countryside', by: 'TAD' },
   { file: 'morning-rain.mp3', title: 'Morning Rain', by: 'TAD' },
   { file: 'oceanside.mp3', title: 'Oceanside', by: 'TAD' },
   { file: 'rainy-forest.mp3', title: 'Rainy Forest', by: 'TAD' },
+  { file: 'november-snow.mp3', title: 'November Snow', by: 'The Cynic Project' },
 ];
+/** Plays in a cinema while its disco ball is on. */
+const DISCO = 'disco.mp3';
+
+/** Is this track one the student asked not to hear? */
+export const isHidden = (file: string) => (useApp.getState().music.hidden ?? []).includes(file);
+/** Hide a track or bring it back; the last track left cannot be hidden. */
+export function setHidden(file: string, hide: boolean) {
+  const now = (useApp.getState().music.hidden ?? []).filter((f) => f !== file && TRACKS.some((t) => t.file === f));
+  if (hide && now.length >= TRACKS.length - 1) return;
+  useApp.getState().setMusic({ hidden: hide ? [...now, file] : now });
+  if (hide && player.state.playing && TRACKS[player.state.index].file === file) player.next();
+}
 
 export type AmbientId = 'rain' | 'fire' | 'night';
 export const AMBIENT: { id: AmbientId; file: string; name: [string, string] }[] = [
@@ -104,6 +117,9 @@ class Player {
   private loops = new Map<AmbientId, LoopSound>();
   private listeners = new Set<() => void>();
   private failed = 0;
+  private disco: HTMLAudioElement | null = null;
+  /** The lofi was playing when the disco began: it comes back after. */
+  private resume = false;
   state: PlayerState = { playing: false, index: 0, ambient: { rain: 0, fire: 0, night: 0 } };
 
   subscribe = (fn: () => void) => {
@@ -144,9 +160,12 @@ class Player {
 
   play(index?: number) {
     const a = this.el();
-    if (index !== undefined || !a.src) this.load(index ?? this.state.index);
+    const i = index ?? this.shown(this.state.index, 1);
+    if (index !== undefined || !a.src || i !== this.state.index) this.load(i);
     this.set({ playing: true });
-    a.play().catch(() => this.set({ playing: false }));
+    // while the disco track is on, the chosen one waits for it to end
+    if (this.disco) this.resume = true;
+    else a.play().catch(() => this.set({ playing: false }));
   }
   pause() {
     this.audio?.pause();
@@ -156,15 +175,42 @@ class Player {
     if (this.state.playing) this.pause();
     else this.play();
   }
+  /** The nearest track from `index` on (`step` 1 forward, -1 back) that is not hidden. */
+  private shown(index: number, step: 1 | -1): number {
+    const n = TRACKS.length;
+    let i = ((index % n) + n) % n;
+    for (let k = 0; k < n && isHidden(TRACKS[i].file); k++) i = (i + step + n) % n;
+    return i;
+  }
   next() {
-    this.play(this.state.index + 1);
+    this.play(this.shown(this.state.index + 1, 1));
   }
   prev() {
-    this.play(this.state.index - 1);
+    this.play(this.shown(this.state.index - 1, -1));
   }
   setVolume(v: number) {
     useApp.getState().setMusic({ volume: v });
     if (this.audio) this.audio.volume = v;
+    if (this.disco) this.disco.volume = v;
+  }
+
+  /** The disco ball of the cinema one is in went on or off: its own track plays instead of the lofi. */
+  setDisco(on: boolean) {
+    if (on === !!this.disco) return;
+    if (on) {
+      this.resume = this.state.playing;
+      this.audio?.pause();
+      const a = new Audio(base + 'music/' + DISCO);
+      a.loop = true;
+      a.volume = useApp.getState().music.volume;
+      this.disco = a;
+      // a browser may refuse sound before the first press on the page: then the ball just turns in silence
+      a.play().catch(() => undefined);
+    } else {
+      this.disco?.pause();
+      this.disco = null;
+      if (this.resume && this.state.playing) this.audio?.play().catch(() => this.set({ playing: false }));
+    }
   }
 
   private context(): AudioContext {
@@ -208,6 +254,10 @@ class Player {
 }
 
 export const player = new Player();
+(window as unknown as { __player: Player }).__player = player;
+
+const inCinema = (s: ReturnType<typeof useLive.getState>) => s.disco.on && (s.place === 'cinema' || s.guestRoom?.place === 'cinema');
+useLive.subscribe((s) => player.setDisco(inCinema(s)));
 export function usePlayer(): PlayerState {
   return useSyncExternalStore(player.subscribe, player.getState);
 }

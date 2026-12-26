@@ -5,7 +5,7 @@ import { player } from '../../audio/player';
 import { game } from '../../game/controller';
 import { FABRICS, WOODS } from '../../game/palette';
 import { PRESET, PRESETS, presetPic, presetRoom } from '../../game/presets';
-import { DEFAULT_VIEW, VIEWS, viewFile, viewParts } from '../../game/views';
+import { VIEWS, viewFile, viewOf, viewParts } from '../../game/views';
 import { NO_WEATHER, WEATHER_NAME, WEATHERS, weatherOf } from '../../game/weather';
 import type { Fur, LightMode, Pet, PlacedItem } from '../../game/types';
 import { pick, useLang, useTr } from '../../i18n';
@@ -217,7 +217,7 @@ function WeatherCard() {
   const lang = useLang();
   const room = useEditRoom();
   const mode = room.weather ?? 'auto';
-  const view = room.view ?? DEFAULT_VIEW;
+  const view = viewOf(room.view);
   const now = weatherOf(mode, view, Date.now(), player.state.ambient.rain > 0);
   return (
     <Card title={t.weather}>
@@ -382,7 +382,7 @@ export function EditPanel() {
               {VIEWS.map((v) => {
                 const parts = viewParts(v.id);
                 const pics = (['land', 'sky'] as const).filter((p) => parts.includes(p)).map((p) => `url(${import.meta.env.BASE_URL}${viewFile(v.id, p)})`);
-                const on = (room.view ?? DEFAULT_VIEW) === v.id;
+                const on = viewOf(room.view) === v.id;
                 return (
                   <button type="button" key={v.id} className={cx('tile', on && 'on')} aria-pressed={on} onClick={() => saveRoom({ ...room, view: v.id })}>
                     <i className="view-pic" style={{ backgroundImage: pics.join(', ') }} />

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { BREATH_NOTE, EXERCISES, type BreathExercise, type Exercise, type StepsExercise } from '../../content/exercises';
 import { useLang, useTr } from '../../i18n';
-import { useApp, useLive } from '../../state/store';
+import { useApp } from '../../state/store';
 import '../../styles/panels.css';
-import { Btn, Card, cx, Panel } from '../kit';
+import { Btn, Card, cx, Icon, Panel } from '../kit';
+import { openHelp } from './HelpPanel';
 
 const L = {
   uk: {
@@ -22,6 +23,7 @@ const L = {
     bad: 'Мені зараз дуже погано',
     badText: 'Якщо тобі зараз дуже важко, ти не мусиш справлятись сам/сама. Тут зібрано, куди можна звернутись по допомогу.',
     ready: 'Натисни «Почати»',
+    care: 'Важливо',
   },
   en: {
     title: 'Calm',
@@ -39,8 +41,12 @@ const L = {
     bad: 'I feel really bad right now',
     badText: 'If things are very hard right now, you do not have to cope alone. Here is where you can find help.',
     ready: 'Press “Start”',
+    care: 'Important',
   },
 };
+
+/** Text with *key words* between stars: those words are shown in the accent colour. */
+const accent = (text: string) => text.split('*').map((part, i) => (i % 2 ? <strong key={i} className="accent">{part}</strong> : <Fragment key={i}>{part}</Fragment>));
 
 interface Run {
   status: 'idle' | 'run' | 'done';
@@ -119,7 +125,7 @@ function Breath({ ex, onList }: { ex: BreathExercise; onList(): void }) {
 
   return (
     <>
-      <p>{ex.intro[lang]}</p>
+      <p>{accent(ex.intro[lang])}</p>
       <Card tone="cool">
         <div className="breath-stage" aria-hidden>
           <div
@@ -153,7 +159,13 @@ function Breath({ ex, onList }: { ex: BreathExercise; onList(): void }) {
           )}
         </div>
       </Card>
-      <p className="muted small">{BREATH_NOTE[lang]}</p>
+      <div className="callout" role="note">
+        <Icon name="info" />
+        <div>
+          <b>{t.care}</b>
+          <p>{BREATH_NOTE[lang]}</p>
+        </div>
+      </div>
     </>
   );
 }
@@ -176,7 +188,7 @@ function Steps({ ex, onList }: { ex: StepsExercise; onList(): void }) {
   const last = i === ex.steps.length - 1;
   return (
     <>
-      <p>{ex.intro[lang]}</p>
+      <p>{accent(ex.intro[lang])}</p>
       <Card tone="warm">
         <div className="dots" aria-hidden style={{ marginBottom: 8 }}>
           {ex.steps.map((_, n) => (
@@ -184,7 +196,7 @@ function Steps({ ex, onList }: { ex: StepsExercise; onList(): void }) {
           ))}
         </div>
         <div className="step-card" aria-live="polite">
-          {ex.steps[i][lang]}
+          {accent(ex.steps[i][lang])}
         </div>
         <Btn
           kind="primary"
@@ -234,7 +246,7 @@ export function CalmPanel() {
       )}
       <Card tone="alert">
         <p style={{ marginTop: 0 }}>{t.badText}</p>
-        <Btn kind="error" icon="heart" block onClick={() => useLive.getState().openPanel('help')}>
+        <Btn kind="error" icon="heart" block onClick={() => openHelp('crisis')}>
           {t.bad}
         </Btn>
       </Card>

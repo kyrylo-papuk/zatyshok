@@ -30,7 +30,7 @@ export const INTERESTS: Interest[] = [
 ];
 
 export const INTEREST: Record<string, Interest> = Object.fromEntries(INTERESTS.map((i) => [i.id, i]));
-export const MAX_INTERESTS = 5;
+export const MAX_INTERESTS = 8;
 
 /** Known interests only, no repeats, at most MAX_INTERESTS: for anything received from someone else. */
 export function cleanInterests(raw: unknown): string[] {

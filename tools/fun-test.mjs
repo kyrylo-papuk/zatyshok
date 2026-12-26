@@ -102,6 +102,15 @@ check('…and stands within a few seconds', await until(async () => (await probe
 
 await press(a.locator('.dance-fab'));
 check('the dance button: the avatar dances', await until(async () => (await probe(a, 'e.own.dance')) === true && (await a.locator('.dance-fab').getAttribute('aria-pressed')) === 'true'));
+for (let k = 2; k <= 5; k++) {
+  await press(a.locator('.dance-fab'));
+  await until(async () => (await probe(a, 'e.self.dance')) === k);
+}
+check('each press starts the next dance, five in all', (await probe(a, 'e.self.dance')) === 5 && (await until(async () => (await a.locator('.dance-fab').getAttribute('data-dance')) === '5')));
+await press(a.locator('.dance-fab'));
+check('a press after the fifth dance stops', await until(async () => (await probe(a, 'e.own.dance')) === false && !(await probe(a, 'e.self.dance'))));
+await press(a.locator('.dance-fab'));
+await until(async () => (await probe(a, 'e.self.dance')) === 1);
 // (on a phone the docked screen covers the ball: there the button next to the dance button does it)
 await (phone ? a.locator('.disco-fab').tap() : tapRoom(a, 852, 66));
 check('a tap on the disco ball switches it on', await until(async () => (await probe(a, 'e.disco')) === true && (await live(a, 'live.disco.n')) === 1));
@@ -111,7 +120,7 @@ const code = await live(a, 'live.net.code');
 await b.goto(base + q('b') + '#/r/' + encodeURIComponent(code));
 check('Bohdan comes in and the cinema puts itself together for him too', await until(async () => (await live(b, 'live.guestRoom?.place')) === 'cinema' && (await probe(b, 'e?.intro')) !== undefined, 9000));
 check('…he finds the ball already on', await until(async () => (await probe(b, 'e.disco')) === true, 7000));
-check('…and sees Anya dancing', await until(async () => Object.values(await probe(b, 'e.remotes')).some((r) => r.emote && r.pose === 'stand'), 5000));
+check('…and sees Anya dancing', await until(async () => Object.values(await probe(b, 'e.remotes')).some((r) => r.dance === 1 && r.pose === 'stand'), 5000));
 await until(async () => (await probe(b, 'e.intro')) === -1, 5000);
 await press(b.locator('.disco-fab'));
 check('Bohdan presses the disco button: it goes off for both', await until(async () => (await probe(a, 'e.disco')) === false && (await probe(b, 'e.disco')) === false));
@@ -132,7 +141,7 @@ check('a tap on the arcade machine opens “play together”', await until(async
 const links = await a.locator('.side a[href]').evaluateAll((l) => l.map((x) => [x.href, x.target, x.rel]));
 check('…games and Steam open on their own sites, in a new tab', links.length === 8 && links.every(([h, t, r]) => h.startsWith('https://') && t === '_blank' && /noopener/.test(r)) && links.filter(([h]) => h.startsWith('https://store.steampowered.com/')).length === 3, String(links.length));
 await press(a.locator('.side .game-row').first().getByRole('button'));
-check('“to the chat” drops the link to the friend', await until(async () => await live(b, 'live.chat.some((m) => /skribbl\\.io/.test(m.text) && m.nick === "Аня")')));
+check('“to the chat” calls the friend to the game by name (the chat carries no links)', await until(async () => await live(b, 'live.chat.some((m) => /skribbl/i.test(m.text) && !/skribbl\\.io/.test(m.text) && m.nick === "Аня")')));
 await a.evaluate(() => window.__stores.live.setState({ panel: null }));
 
 // ======================================================================== straight from place to place

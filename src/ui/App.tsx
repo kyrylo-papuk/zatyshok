@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { player } from '../audio/player';
 import { fmtClock, game, tickTimer } from '../game/controller';
+import { DANCES } from '../game/engine';
 import { tickLife } from '../game/life';
 import { useLang, useTr } from '../i18n';
 import { PLACES } from '../game/places';
@@ -28,8 +29,12 @@ import { SchedulePanel } from './panels/SchedulePanel';
 import { SettingsPanel } from './panels/SettingsPanel';
 import { SleepPanel } from './panels/SleepPanel';
 import { WeekPanel } from './panels/WeekPanel';
+import { VoiceBar } from './RoomExtras';
 import { RoomView } from './RoomView';
 import { watchWake } from './wake';
+
+/** The older way to talk, a link to a call somewhere else: voice is inside the app now (net/voice.ts). */
+const VOICE_LINK = import.meta.env.VITE_VOICE_LINK === '1';
 
 const L = {
   uk: {
@@ -57,7 +62,8 @@ const L = {
     photoSaved: 'Фото кімнати збережено 📸',
     photoFailed: 'Не вдалося зробити фото. Спробуй ще раз.',
     hintEdit: 'Обери предмет і клацни в кімнаті · R — повернути · Del — прибрати',
-    lang: 'EN',
+    lang: 'UA',
+    langSwitch: 'Мова: українська. Натисни, щоб перемкнути на English',
   },
   en: {
     brand: 'Zatyshok',
@@ -84,7 +90,8 @@ const L = {
     photoSaved: 'The photo of the room is saved 📸',
     photoFailed: 'Could not take the photo. Try again.',
     hintEdit: 'Pick an item, then click in the room · R rotates · Del removes',
-    lang: 'UA',
+    lang: 'EN',
+    langSwitch: 'Language: English. Press to switch to Українська',
   },
 };
 
@@ -152,9 +159,9 @@ function LessonChip() {
       <Icon name="bookOpen" /> <span className="chip-text">{text}</span> <Icon name="externalLink" />
     </a>
   ) : (
-    <span className={cx('chip', cur.now && 'is-now')} title={text} onClick={() => useLive.getState().openPanel('schedule')}>
+    <button type="button" className={cx('chip', cur.now && 'is-now')} title={text} onClick={() => useLive.getState().openPanel('schedule')}>
       <Icon name="bookOpen" /> <span className="chip-text">{text}</span>
-    </span>
+    </button>
   );
 }
 
@@ -220,15 +227,18 @@ function PhotoButton() {
 /** The avatar dances until the next step somewhere, or until the button is pressed again. */
 function DanceButton() {
   const t = useTr(L);
-  const [on, setOn] = useState(false);
+  // which of the dances is going on (0: none); each press starts the next one, a press after the last stops
+  const [on, setOn] = useState(0);
   // the dance also ends by itself (a step, a seat): keep the button in step with the avatar
   useEffect(() => {
-    const id = setInterval(() => setOn(!!game.engine?.dancing), 400);
+    const id = setInterval(() => setOn(game.engine?.danceNow ?? 0), 400);
     return () => clearInterval(id);
   }, []);
+  const label = on ? `${t.dance} ${on}/${DANCES}` : t.dance;
   return (
-    <button type="button" className={cx('room-fab', 'dance-fab', on && 'on')} aria-label={t.dance} title={t.dance} aria-pressed={on} onClick={() => setOn(!!game.engine?.dance())}>
-      <Icon name="music" />
+    <button type="button" className={cx('room-fab', 'dance-fab', on > 0 && 'on')} aria-label={label} title={label} aria-pressed={on > 0} data-dance={on || undefined} onClick={() => setOn(game.engine?.dance() ?? 0)}>
+      <Icon name="dance" />
+      {on > 0 && <span className="fab-count">{on}</span>}
     </button>
   );
 }
@@ -269,7 +279,7 @@ export function App() {
       const brand = L[s.lang].brand;
       document.title = s.timer ? `${fmtClock(s.timer.until - Date.now())} · ${brand}` : brand;
       const cur = lessonNow(s.lessons);
-      if (cur && !cur.now) {
+      if (cur && !cur.now && s.notify.lessons) {
         const [h, m] = cur.lesson.start.split(':').map(Number);
         const now = new Date();
         const mins = h * 60 + m - (now.getHours() * 60 + now.getMinutes());
@@ -349,7 +359,7 @@ export function App() {
               <Icon name={PLACES[p].icon} size={20} /> <span className="top-btn-label">{PLACES[p][lang].name}</span>
             </button>
           ))}
-        <button type="button" className="top-btn" onClick={() => useApp.getState().setLang(lang === 'uk' ? 'en' : 'uk')} aria-label="Language">
+        <button type="button" className="top-btn" onClick={() => useApp.getState().setLang(lang === 'uk' ? 'en' : 'uk')} aria-label={t.langSwitch} title={t.langSwitch}>
           {t.lang}
         </button>
         <button type="button" className="top-btn" onClick={() => useLive.getState().togglePanel('settings')} aria-label={t.settings} title={t.settings}>
@@ -359,7 +369,7 @@ export function App() {
 
       <main className="stage">
         <div className="room-wrap">
-          <RoomView key={visiting ? 'visit:' + net.code : place ? 'place:' + place : 'home'} visiting={visiting} place={visiting ? null : place} />
+          <RoomView key={visiting ? 'visit:' + net.code + ':' + (guestPlace ?? 'home') : place ? 'place:' + place : 'home'} visiting={visiting} place={visiting ? null : place} />
           {waiting && (
             <div className="room-note">
               <h2>{t.connecting}</h2>
@@ -371,7 +381,7 @@ export function App() {
             <div className="banner">
               <Icon name={where ? PLACES[where].icon : 'door'} />
               <span>{P ? (place ? t.placeHost(P.at, guests) : hostNick ? t.placeGuest(P.at, hostNick) : P.name) : hostNick ? t.visiting(hostNick) : t.visitingSomeone}</span>
-              <VoiceButton />
+              {VOICE_LINK && <VoiceButton />}
               <Btn small kind="primary" icon="home" onClick={place ? leavePlace : leaveRoom}>
                 {t.goHome}
               </Btn>
@@ -381,7 +391,8 @@ export function App() {
           {!waiting && <DanceButton />}
           {!waiting && where === 'cinema' && <DiscoButton />}
           {/* at home with the room open there is no banner: the voice button stands on its own */}
-          {!waiting && !visiting && !place && (
+          {!waiting && <VoiceBar />}
+          {VOICE_LINK && !waiting && !visiting && !place && (
             <div className="voice-float">
               <VoiceButton />
             </div>

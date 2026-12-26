@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { getLang } from '../i18n';
 import { player } from '../audio/player';
 import { game, resumeTimer, statusText } from '../game/controller';
 import { RoomEngine } from '../game/engine';
@@ -6,6 +7,7 @@ import type { Place } from '../game/types';
 import { placeLayout, pushSelf, saveRoom } from '../net';
 import { toggleDisco } from '../net/disco';
 import { useApp, useLive } from '../state/store';
+import { RoomExtras } from './RoomExtras';
 import { Tv } from './Tv';
 
 /**
@@ -25,6 +27,8 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
   const disco = useLive((s) => s.disco.on);
   const panel = useLive((s) => s.panel);
   const lightMode = useApp((s) => s.lightMode);
+  const lang = useApp((s) => s.lang);
+  const editing = !visiting && panel === 'edit';
   const nick = useApp((s) => s.profile.nick);
   const avatar = useApp((s) => s.profile.avatar);
 
@@ -73,13 +77,26 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
         music: () => player.state.playing,
         arcade: () => useLive.getState().openPanel('games'),
         disco: toggleDisco,
+        person: (id, x, y) => useLive.setState({ personMenu: { id, x, y } }),
+        editDone: () => useLive.getState().openPanel(null),
+        giftOpened: (id) => useApp.getState().takeGift(id),
       },
       { nick: profile.nick, avatar: profile.avatar },
     );
     game.engine = engine;
     engine.lightMode = useApp.getState().lightMode;
     engine.autopilot = useApp.getState().autoLife;
-    const offLife = useApp.subscribe((s) => (engine.autopilot = s.autoLife));
+    engine.talkative = useApp.getState().notify.lines;
+    const offLife = useApp.subscribe((s) => {
+      engine.autopilot = s.autoLife;
+      engine.talkative = s.notify.lines;
+    });
+    // a friend's parcel waits by the door at home until it is opened (one at a time; the engine says no while busy)
+    const gifts = setInterval(() => {
+      const g = useApp.getState().gifts[0];
+      if (!g || visiting || place || engine.giftWaiting) return;
+      engine.leaveGift(getLang() === 'uk' ? `Подарунок від ${g.from} 💛` : `A gift from ${g.from} 💛`, { id: g.id, kind: g.kind });
+    }, 1500);
     engine.rain = player.state.ambient.rain > 0;
     engine.disco = useLive.getState().disco.on;
     engine.setRemotes(useLive.getState().peers);
@@ -91,6 +108,7 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
     window.addEventListener('resize', fit);
     return () => {
       offLife();
+      clearInterval(gifts);
       ro.disconnect();
       window.removeEventListener('resize', fit);
       engine.destroy();
@@ -151,12 +169,20 @@ export function RoomView({ visiting, place }: { visiting: boolean; place: Place 
   useEffect(() => game.engine?.setProfile(nick, avatar), [nick, avatar]);
 
   return (
-    <div className="room-scroll" ref={scroller} style={shown ? undefined : { display: 'none' }}>
-      <div className="room" ref={holder}>
-        <canvas ref={canvas} />
-        <div className="overlay" ref={overlay} />
-        {cinema && shown && <Tv />}
+    <>
+      <div className="room-scroll" ref={scroller} style={shown ? undefined : { display: 'none' }}>
+        <div className="room" ref={holder}>
+          <canvas ref={canvas} />
+          <div className="overlay" ref={overlay} />
+          {cinema && shown && <Tv />}
+          {shown && <RoomExtras />}
+        </div>
       </div>
-    </div>
+      {editing && shown && (
+        <button type="button" className="nes-btn is-success room-done" onClick={() => useLive.getState().openPanel(null)}>
+          {lang === 'uk' ? 'Готово' : 'Done'}
+        </button>
+      )}
+    </>
   );
 }

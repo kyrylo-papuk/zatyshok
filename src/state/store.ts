@@ -4,7 +4,10 @@ import { defaultRoom, FUR } from '../game/catalog';
 import type { AvatarNet, Fur, LightMode, Pet, Place, RoomState, Status } from '../game/types';
 
 export type Lang = 'uk' | 'en';
-/** Age group, used only to pick the recommended amount of sleep. */
+/**
+ * Age group: 'kid' is 11–13, 'teen' 14–15, 'adult' 16–17 (the ids are older than the groups; they stay so
+ * that saved profiles keep working). It picks the recommended sleep and the longest focus round.
+ */
 export type AgeGroup = 'kid' | 'teen' | 'adult';
 export type PanelId = 'edit' | 'focus' | 'music' | 'schedule' | 'sleep' | 'calm' | 'help' | 'friends' | 'week' | 'diary' | 'settings' | 'games';
 
@@ -13,7 +16,7 @@ export interface Profile {
   avatar: string;
   age: AgeGroup;
   onboarded: boolean;
-  /** Up to five interest ids (social/interests.ts). */
+  /** Up to eight interest ids (social/interests.ts). */
   interests?: string[];
 }
 
@@ -77,6 +80,27 @@ export interface DayStat {
   calm: number;
 }
 
+/** The app's own messages, each of which can be switched off. */
+export interface Notify {
+  /** Reminders about the next lesson. */
+  lessons: boolean;
+  /** The avatar thinks and talks aloud by itself. */
+  lines: boolean;
+  /** Notes about friends: came online, came in, left. */
+  friends: boolean;
+  /** The count of unread chat messages and chat sounds. */
+  chat: boolean;
+}
+
+/** What flies out of a parcel a friend sent. */
+export type GiftKind = 'hearts' | 'money' | 'food';
+/** A parcel from a friend, waiting by the door at home until it is opened. */
+export interface GiftIn {
+  id: string;
+  from: string;
+  kind: GiftKind;
+}
+
 export interface TimerState {
   kind: 'focus' | 'break';
   until: number;
@@ -86,6 +110,8 @@ export interface TimerState {
 export interface MusicPrefs {
   track: number;
   volume: number;
+  /** Files of the tracks the student does not want to hear: they are skipped. */
+  hidden?: string[];
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -131,8 +157,8 @@ export function safeUrl(link: string | undefined): string | null {
     return null;
   }
 }
-/** Recommended sleep per night, hours [from, to]. Source: CDC, cdc.gov/sleep/about. */
-export const SLEEP_NORM: Record<AgeGroup, [number, number]> = { kid: [9, 12], teen: [8, 10], adult: [7, 9] };
+/** Recommended sleep per night, hours [from, to]. Source: CDC, cdc.gov/sleep/about (6–12 years: 9–12 h; 13–17: 8–10 h). */
+export const SLEEP_NORM: Record<AgeGroup, [number, number]> = { kid: [9, 12], teen: [8, 10], adult: [8, 10] };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const emptyDay = (): DayStat => ({ focusMin: 0, sessions: 0, calm: 0 });
@@ -162,8 +188,6 @@ interface AppState {
   cafe: RoomState | null;
   /** The own cinema, the same way. */
   cinema: RoomState | null;
-  /** Chat as it was at first: links, phone numbers and swear words are hidden on this device (off by default). */
-  chatSafe: boolean;
   /** Keep the screen on while a focus timer runs or the room is open to friends. */
   keepAwake: boolean;
   /** A voice call the people in the own room are invited to (Discord, Google Meet, Zoom…); '' is none. */
@@ -172,10 +196,21 @@ interface AppState {
   discordHook: string;
   /** The school diary the student uses (an id from content/diaries.ts); '' is none chosen. */
   diary: string;
+  /** Which of the app's own messages may appear (Settings); surprises have their own switch, `kindness`. */
+  notify: Notify;
+  setNotify(patch: Partial<Notify>): void;
+  /** The day ('YYYY-MM-DD') a parcel last went to a friend ('s:' + friend code) or came from one ('g:' + code): one a day each way. */
+  giftDays: Record<string, string>;
+  setGiftDay(key: string): void;
+  /** Parcels friends sent that were not opened yet (oldest first). */
+  gifts: GiftIn[];
+  /** A friend's parcel arrived: it waits by the door at home. */
+  addGift(g: Omit<GiftIn, 'id'>): void;
+  /** The parcel with this id was opened. */
+  takeGift(id: string): void;
 
   /** Keep the own café or cinema as it was arranged; null brings the standard one back. */
   setPlaceRoom(place: Place, room: RoomState | null): void;
-  setChatSafe(on: boolean): void;
   setKeepAwake(on: boolean): void;
   setVoiceLink(link: string): void;
   setDiscordHook(url: string): void;
@@ -248,11 +283,13 @@ const initial = () => ({
   kindness: true,
   cafe: null as RoomState | null,
   cinema: null as RoomState | null,
-  chatSafe: false,
   keepAwake: true,
   voiceLink: '',
   discordHook: '',
   diary: '',
+  gifts: [] as GiftIn[],
+  giftDays: {} as Record<string, string>,
+  notify: { lessons: true, lines: true, friends: true, chat: true } as Notify,
 });
 
 function addFocus(stats: Record<string, DayStat>, minutes: number, session: boolean): Record<string, DayStat> {
@@ -285,11 +322,14 @@ export const useApp = create<AppState>()(
       setAutoLife: (autoLife) => set({ autoLife }),
       setKindness: (kindness) => set({ kindness }),
       setPlaceRoom: (place, room) => set({ [place]: room }),
-      setChatSafe: (chatSafe) => set({ chatSafe }),
       setKeepAwake: (keepAwake) => set({ keepAwake }),
       setVoiceLink: (voiceLink) => set({ voiceLink }),
       setDiscordHook: (discordHook) => set({ discordHook }),
       setDiary: (diary) => set({ diary }),
+      setNotify: (patch) => set({ notify: { ...get().notify, ...patch } }),
+      setGiftDay: (key) => set({ giftDays: { ...get().giftDays, [key]: dayKey() } }),
+      addGift: (g) => set({ gifts: [...get().gifts, { ...g, id: uid() }].slice(-12) }),
+      takeGift: (id) => set({ gifts: get().gifts.filter((g) => g.id !== id) }),
       addLessons: (list) => {
         const have = new Set(get().lessons.map((l) => `${l.day}|${l.start}|${l.title.toLowerCase()}`));
         const fresh = list.filter((l) => {
@@ -419,6 +459,10 @@ interface LiveState {
   disco: { on: boolean; n: number };
   /** The own avatar is out at a meeting place (it opened the café for friends); null at home. */
   place: Place | null;
+  /** Somebody in the room was pressed on: their network id and where on the page (CSS px) the menu goes. */
+  personMenu: { id: string; x: number; y: number } | null;
+  /** Network ids of people whose messages, speech bubbles, voice and camera this person chose not to get. */
+  muted: Record<string, true>;
 
   openPanel(p: PanelId | null): void;
   togglePanel(p: PanelId): void;
@@ -441,6 +485,8 @@ export interface TvState {
   n: number;
   /** Who changed it last. */
   by: string;
+  /** The owner of the room lets everybody use the remote and show their screens (else only the owner may). */
+  open?: boolean;
 }
 
 /** Files of messages that are gone no longer take up memory. */
@@ -468,6 +514,8 @@ export const useLive = create<LiveState>()((set, get) => ({
   tv: null,
   disco: { on: false, n: 0 },
   place: null,
+  personMenu: null,
+  muted: {},
 
   openPanel: (panel) => set({ panel }),
   togglePanel: (p) => set({ panel: get().panel === p ? null : p }),

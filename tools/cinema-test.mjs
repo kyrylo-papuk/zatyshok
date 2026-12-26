@@ -1,9 +1,10 @@
 // The cinema, end to end (?net=local: same-browser channel; YouTube's frame is replaced by a stand-in that
 // speaks the same messages, so nothing leaves the computer).
 //   node tools/cinema-test.mjs [--url=http://localhost:5173/] [--phone]
-// Anya opens the cinema, Bohdan comes by her invite; she puts on a video, he pauses it, she seeks, he plays;
+// Anya opens the cinema, Bohdan comes by her invite; she puts on a video; the remote is hers alone until she lets
+// everybody use it; then he pauses it (a double click is one press), she seeks, he plays;
 // he leaves and comes back in the middle; they see each other's pointers; a video the browser will not start
-// with sound starts silent; the screen fills the room and shrinks; both show their screens (a stand-in picture:
+// with sound starts silent; the screen fills the room, the whole window, and shrinks; both show their screens (a stand-in picture:
 // between two tabs only the word about a shown screen travels, not the picture); the video is switched off; she
 // goes home.
 import { chromium } from 'playwright-core';
@@ -175,11 +176,34 @@ const together = async () => Math.abs((await player(a)).t - (await player(b)).t)
 check('…at the same place in it', (await together()) < 1.5, (await together()).toFixed(2) + ' s apart');
 check('nothing but YouTube’s frame was asked for from outside', outside.every((o) => o.url.startsWith('https://www.youtube-nocookie.com/embed/')), [...new Set(outside.map((o) => new URL(o.url).host))].join(' '));
 
-await press(b.locator('.tv-bar .tv-btn.is-main'));
-check('Bohdan presses pause: it stops for Anya too', await until(async () => (await player(a))?.state === 2 && (await player(b))?.state === 2 && (await live(a, 'live.tv.playing')) === false));
+// ---- whose remote it is
+console.log('whose remote');
+const mainB = b.locator('.tv-bar .tv-btn.is-main');
+check('the remote is the owner’s: Bohdan’s buttons are switched off, with a word why', (await mainB.isDisabled()) && (await b.locator('.tv-bar .tv-seek').isDisabled()) && (await b.locator('.tv-bar .tv-owner').count()) === 1 && /господар/.test((await b.locator('.tv-bar .tv-owner').getAttribute('title')) ?? ''));
+check('…Anya’s work, and she has the switch that lets everybody', !(await a.locator('.tv-bar .tv-btn.is-main').isDisabled()) && (await a.locator('.tv-bar .tv-open').getAttribute('aria-pressed')) === 'false' && (await b.locator('.tv-open').count()) === 0);
+await press(b.locator('.tv-tile.is-video'));
+const refused = await b.evaluate(() => window.__tv.tvSet({ playing: false }));
+await b.waitForTimeout(700);
+check('…a press on the picture or the remote does nothing for Bohdan but tell him why', (await toasted('B', /керує господар/)) && refused === false && (await live(a, 'live.tv.playing')) === true && (await live(b, 'live.tv.playing')) === true && (await player(a)).state === 1);
+// a made-up message past the buttons: "switch the video off", with a high counter
+const nBefore = await live(a, 'live.tv.n');
+await b.evaluate((n) => window.__tv.send('tv', JSON.stringify(['', 0, 0, n + 50, 1])), nBefore);
+check('…a change that slips past the buttons is ignored, and the owner says the true state over it', (await until(async () => (await live(a, 'live.tv.n')) === nBefore + 1 && (await live(b, 'live.tv?.n')) === nBefore + 1)) && (await live(a, 'live.tv.v')) === 'aqz-KE-bpKQ' && (await live(b, 'live.tv.v')) === 'aqz-KE-bpKQ' && (await live(b, 'live.tv.open')) !== true && (await player(a)).state === 1);
+await press(a.locator('.tv-bar .tv-open'));
+check('Anya lets everybody use the remote: Bohdan’s buttons come alive', await until(async () => (await live(b, 'live.tv.open')) === true && !(await mainB.isDisabled()) && (await b.locator('.tv-owner').count()) === 0) && (await a.locator('.tv-bar .tv-open').getAttribute('aria-pressed')) === 'true');
+const nOpen = await live(a, 'live.tv.n');
+if (phone) {
+  await mainB.tap();
+  await mainB.tap();
+} else await mainB.dblclick();
+check('Bohdan presses pause twice in a hurry: it is one press, it stops for Anya too', await until(async () => (await player(a))?.state === 2 && (await player(b))?.state === 2 && (await live(a, 'live.tv.playing')) === false));
+await b.waitForTimeout(700);
+check('…and stays stopped', (await live(a, 'live.tv.playing')) === false && (await live(b, 'live.tv.playing')) === false && (await live(a, 'live.tv.n')) === nOpen + 1, `${nOpen} → ${await live(a, 'live.tv.n')}`);
 check('…and she sees who pressed', (await live(a, 'live.tv.by')) === 'Богдан');
 await a.evaluate(() => window.__tv.tvSet({ t: 300 }));
 check('Anya moves to minute five: Bohdan’s video goes there, still paused', await until(async () => Math.abs((await player(b)).t - 300) < 1 && (await player(b)).state === 2), JSON.stringify(await player(b)));
+// (a guest's remote answers once a second)
+await b.waitForTimeout(1100);
 await press(b.locator('.tv-bar .tv-btn.is-main'));
 check('Bohdan presses play: it goes on for both', await until(async () => (await player(a))?.state === 1 && (await player(b))?.state === 1));
 await a.waitForTimeout(1200);
@@ -191,6 +215,7 @@ if (!phone) {
 
 await press(a.locator('.tv-tile.is-video'));
 check('a press on the picture itself is the pause button: it stops for both', await until(async () => (await player(a))?.state === 2 && (await player(b))?.state === 2 && (await live(b, 'live.tv.playing')) === false));
+await b.waitForTimeout(1100);
 await press(b.locator('.tv-tile.is-video'));
 check('…and the next press goes on, for both', await until(async () => (await player(a))?.state === 1 && (await player(b))?.state === 1 && (await live(a, 'live.tv.by')) === 'Богдан'));
 
@@ -202,6 +227,7 @@ await b.goto(base + q('b') + '#/r/' + encodeURIComponent(code));
 check('he comes back in the middle of the video and it is on for him', await until(async () => (await live(b, 'live.tv?.v')) === 'aqz-KE-bpKQ' && (await player(b))?.state === 1, 10000));
 await b.waitForTimeout(1500);
 check('…at the place where Anya is', (await together()) < 2.5, (await together()).toFixed(2) + ' s apart');
+check('…and he learns that everybody may use the remote', await until(async () => (await live(b, 'live.tv.open')) === true && !(await b.locator('.tv-bar .tv-btn.is-main').isDisabled())));
 
 // ======================================================================== pointers
 console.log('pointers');
@@ -226,12 +252,19 @@ const seen = async (sel, x, y) => {
   }, 4000);
   return at;
 };
-const where = await seen('.cur-layer > .cur', 50, 92);
-check('Bohdan sees Anya’s pointer on the floor, with her name', !!where && Math.abs(where.left - 50) < 2 && Math.abs(where.top - 92) < 2 && where.nick === 'Аня', JSON.stringify(where));
-await point(a, '.tv-screen', 0.25, 0.4);
-const onScreen = await seen('.tv-screen > .cur', 25, 40);
-check('…and over the video, at the same spot of the picture', !!onScreen && Math.abs(onScreen.left - 25) < 2 && Math.abs(onScreen.top - 40) < 2 && (await b.locator('.cur').count()) === 1, JSON.stringify(onScreen));
-check('Anya does not see a pointer of her own', (await a.locator('.cur').count()) === 0 || !(await a.locator('.cur').first().textContent()).includes('Аня'));
+if (phone) {
+  await point(a, '.tv-screen', 0.25, 0.4);
+  await b.waitForTimeout(600);
+  check('a finger on a phone is not a pointer: nothing is shown to the others', (await b.locator('.cur').count()) === 0);
+} else {
+  const where = await seen('.cur-layer > .cur', 50, 92);
+  check('Bohdan sees Anya’s pointer on the floor, with her name', !!where && Math.abs(where.left - 50) < 2 && Math.abs(where.top - 92) < 2 && where.nick === 'Аня', JSON.stringify(where));
+  await point(a, '.tv-screen', 0.25, 0.4);
+  const onScreen = await seen('.tv-screen > .cur', 25, 40);
+  check('…and over the video, at the same spot of the picture', !!onScreen && Math.abs(onScreen.left - 25) < 2 && Math.abs(onScreen.top - 40) < 2 && (await b.locator('.cur').count()) === 1, JSON.stringify(onScreen));
+  check('Anya does not see a pointer of her own', (await a.locator('.cur').count()) === 0 || !(await a.locator('.cur').first().textContent()).includes('Аня'));
+  check('a pointer that stands still is taken away after a few seconds', await until(async () => (await b.locator('.cur').count()) === 0, 7000));
+}
 
 // ======================================================================== walking looks even
 console.log('walking');
@@ -268,6 +301,8 @@ const cross = async () => {
   let still = 0;
   let idle = 0;
   let where = null;
+  // (she was not seen to move at all: the crossing counts as uneven, and is tried once more)
+  if (first < 0) return { n: s.length, first };
   for (let i = first + 1; i <= lastMove; i++) {
     const d = s[i][1] - s[i - 1][1];
     if (d < -0.5) back++;
@@ -325,30 +360,45 @@ const clear = async (p) => {
   const chat = await p.locator('.room-wrap .chat, .room-wrap .chat-fab').first().boundingBox();
   return !!bar && !!chat && (chat.y + chat.height <= bar.y + 1 || chat.y >= bar.y + bar.height - 1 || chat.x >= bar.x + bar.width - 1 || chat.x + chat.width <= bar.x + 1);
 };
-check('the remote fits on the screen', bar.x >= -1 && bar.x + bar.width <= vp.width + 1 && bar.height < 60, `${Math.round(bar.x)}..${Math.round(bar.x + bar.width)} of ${vp.width}, ${Math.round(bar.height)} high`);
+check('the remote fits on the screen', bar.x >= -1 && bar.x + bar.width <= vp.width + 1 && bar.height < (phone ? 100 : 60), `${Math.round(bar.x)}..${Math.round(bar.x + bar.width)} of ${vp.width}, ${Math.round(bar.height)} high`);
 if (phone) {
   // the room is wider than a phone, so there the screen is docked at the top from the start
   check('on a phone the screen is docked at the top, as wide as the display, with the room below', Math.abs(small.x - room.x) < 2 && Math.abs(small.width - room.width) < 2 && Math.abs(small.y - room.y) < 2 && small.height >= (small.width * 9) / 16 && small.height < room.height * 0.7, `${Math.round(small.width)}×${Math.round(small.height)} of ${Math.round(room.width)}×${Math.round(room.height)}`);
   check('…and the chat is not on the remote', await clear(a));
-  await press(a.locator('.tv-bar .tv-btn[aria-pressed]'));
+  await press(a.locator('.tv-bar .tv-big'));
   check('…the button puts it back on the wall of the hall', await until(async () => (await a.locator('.tv').boundingBox()).width > vp.width + 50));
   await a.screenshot({ path: 'shots/cinema/test-phone-wall.png' }).catch(() => {});
-  await press(a.locator('.tv-bar .tv-btn[aria-pressed]'));
+  await press(a.locator('.tv-bar .tv-big'));
   check('…and docks it again', await until(async () => Math.abs((await a.locator('.tv').boundingBox()).width - small.width) < 2));
 } else {
-  await press(a.locator('.tv-bar .tv-btn[aria-pressed]'));
+  await press(a.locator('.tv-bar .tv-big'));
   const big = await a.locator('.tv').boundingBox();
   check('“fill the room” spreads the screen over the whole room view', Math.abs(big.x - room.x) < 2 && Math.abs(big.width - room.width) < 2 && Math.abs(big.height - room.height) < 2 && big.width * big.height > small.width * small.height * 1.3, `${Math.round(small.width)}×${Math.round(small.height)} → ${Math.round(big.width)}×${Math.round(big.height)}`);
   check('…for Anya alone', !(await b.locator('.tv.is-big').count()));
-  check('…the folded chat stands above the remote, not on the pause button', (await a.locator('.chat-fab').count()) === 1 && (await clear(a)));
+  check('…the folded chat stands above the remote, not on the pause button', await until(async () => (await a.locator('.chat-fab').count()) === 1 && (await clear(a))));
   await a.locator('.chat-fab').click();
   check('…and so does the open chat', (await a.locator('.room-wrap .chat').count()) === 1 && (await clear(a)));
   await a.keyboard.press('Escape');
   await a.screenshot({ path: 'shots/cinema/test-big.png' }).catch(() => {});
-  await press(a.locator('.tv-bar .tv-btn[aria-pressed]'));
+  await press(a.locator('.tv-bar .tv-big'));
   check('…and back', await until(async () => Math.abs((await a.locator('.tv').boundingBox()).width - small.width) < 2));
 }
 await a.screenshot({ path: `shots/cinema/test${phone ? '-phone' : ''}.png` }).catch(() => {});
+
+// ---- the whole window, without the menus
+console.log('full screen');
+const shownMenus = async (p) => (await p.locator('.top').isVisible()) && (await p.locator('.dock').isVisible());
+await press(a.locator('.tv-bar .tv-fs'));
+let fsBox = null;
+check('“full screen” spreads the screen over the whole window', await until(async () => (fsBox = await a.locator('.tv').boundingBox()) && fsBox.x < 2 && fsBox.y < 2 && Math.abs(fsBox.width - vp.width) < 2 && Math.abs(fsBox.height - vp.height) < 2), JSON.stringify(fsBox));
+check('…and puts the app’s menus away', !(await a.locator('.top').isVisible()) && !(await a.locator('.dock').isVisible()) && (await a.locator('.room-fab:visible').count()) === 0);
+check('…for Anya alone', (await shownMenus(b)) && !(await b.locator('.tv.is-fs').count()));
+check('…the chat stays within reach, clear of the remote', (await a.locator('.room-wrap .chat, .room-wrap .chat-fab').first().isVisible()) && (await until(() => clear(a), 2000)));
+check('…the remote still works there', !(await a.locator('.tv-bar .tv-btn.is-main').isDisabled()) && (await a.locator('.tv-bar .tv-big').count()) === 0);
+await a.screenshot({ path: `shots/cinema/test-full${phone ? '-phone' : ''}.png` }).catch(() => {});
+if (phone) await press(a.locator('.tv-bar .tv-fs'));
+else await a.keyboard.press('Escape');
+check(`${phone ? 'the same button' : 'Esc'} brings everything back`, await until(async () => (await shownMenus(a)) && !(await a.locator('.tv.is-fs').count()) && Math.abs((await a.locator('.tv').boundingBox()).width - small.width) < 2));
 
 // ======================================================================== showing screens
 console.log('screens');
@@ -400,6 +450,15 @@ else {
   await until(async () => (await tiles(a)).length === 3);
   await b.evaluate(() => window.__shown.getVideoTracks()[0].dispatchEvent(new Event('ended')));
   check('the browser’s own “stop sharing” ends Bohdan’s show for both', await until(async () => (await tiles(a)).length === 2 && (await tiles(b)).length === 2 && (await b.locator('.tv-share.is-on').count()) === 0));
+  // the owner takes the remote back while a guest shows a screen
+  await b.locator('.tv-bar .tv-share').click();
+  await until(async () => (await tiles(a)).length === 3);
+  await a.locator('.tv-bar .tv-open').click();
+  check('Anya takes the remote back: Bohdan’s show ends for both and he is told why', (await until(async () => (await tiles(a)).length === 2 && (await tiles(b)).length === 2)) && (await toasted('B', /лише господар/)) && (await b.evaluate(() => window.__shown.getTracks().every((t) => t.readyState === 'ended'))));
+  const again = await b.evaluate(() => window.__tv.startShare());
+  check('…and he cannot start another', again === false && (await b.locator('.tv-bar .tv-share').isDisabled()) && (await tiles(a)).length === 2);
+  await a.locator('.tv-bar .tv-open').click();
+  await until(async () => (await live(b, 'live.tv.open')) === true);
 }
 await press(a.locator('.tv-unshare'));
 check('Anya stops hers with the cross on her tile: the video has the screen to itself again, the capture is ended', await until(async () => (await tiles(a)).length === 1 && (await tiles(b)).length === 1) && (await a.evaluate(() => window.__shown.getTracks().every((t) => t.readyState === 'ended'))));
@@ -407,6 +466,10 @@ check('Anya stops hers with the cross on her tile: the video has the screen to i
 // ======================================================================== whose cinema it is
 console.log('whose cinema');
 check('Bohdan cannot rearrange it', await b.locator('.dock .dock-btn').first().isDisabled());
+await press(a.locator('.tv-bar .tv-open'));
+check('the switch off again: the remote is Anya’s alone', await until(async () => (await live(b, 'live.tv.open')) === false && (await b.locator('.tv-bar .tv-btn.is-main').isDisabled()) && (await b.locator('.tv-bar .tv-btn').last().isDisabled())));
+await press(a.locator('.tv-bar .tv-open'));
+check('…and on: everybody’s', await until(async () => (await live(b, 'live.tv.open')) === true && !(await b.locator('.tv-bar .tv-btn').last().isDisabled())));
 await press(a.locator('.dock .dock-btn').first());
 check('Anya can: the panel is called “My cinema”', await until(async () => /Мій кінозал/.test((await a.locator('.side .panel-head').textContent().catch(() => '')) ?? '')));
 await a.evaluate(() => window.__stores.live.setState({ panel: null }));
@@ -420,8 +483,9 @@ check('a screen can be shown without any video: it fills the cinema screen, the 
 await a.evaluate(() => window.__tv.tvSet({ v: 'aqz-KE-bpKQ' }));
 await until(async () => (await player(b))?.state === 1);
 await press(a.locator('.top-btn.is-place'));
-check('Anya goes home: the cinema closes and Bohdan is told', (await toasted('B', /Кінозал зачинився/)) && (await until(async () => (await live(b, 'live.net.status')) === 'off')));
-check('…nothing of the screen is left on either side', (await live(a, 'live.tv')) === null && (await live(b, 'live.tv')) === null && (await b.locator('.tv').count()) === 0 && (await a.locator('.tv').count()) === 0);
+// (whoever is in the cinema comes along into her room; places-test looks at that journey itself)
+check('Anya goes home: nobody is left in the cinema', await until(async () => (await live(a, 'live.place')) === null && !(await live(b, 'live.guestRoom?.place')) && (await a.locator('.tv').count()) === 0 && (await b.locator('.tv').count()) === 0));
+check('…nothing of the video is left on either side', await until(async () => !(await live(a, 'live.tv?.v')) && !(await live(b, 'live.tv?.v'))));
 check('…and Anya’s screen is no longer captured', await a.evaluate(() => window.__shown.getTracks().every((t) => t.readyState === 'ended') && window.__tv.shares().length === 0));
 check('no script errors on the pages', errors.length === 0, errors.slice(0, 3).join(' | '));
 

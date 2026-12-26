@@ -28,7 +28,7 @@ export function tickLife() {
   if (!e) return;
   const s = useApp.getState();
   const L = LINES[s.lang];
-  if (s.autoLife) {
+  if (s.autoLife && s.notify.lessons) {
     const cur = lessonNow(s.lessons);
     if (cur) {
       const [h, m] = cur.lesson.start.split(':').map(Number);

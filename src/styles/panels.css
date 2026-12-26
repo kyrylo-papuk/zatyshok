@@ -310,13 +310,14 @@
 .tel-row .tel-btn {
   flex: none;
 }
+/* a fact about a service, not something to press: flat, no frame */
 .badge {
-  display: inline-block;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 12px;
   font-weight: 800;
-  background: #e9f7e9;
-  border: 2px solid var(--green-d);
+  color: #3f7a4a;
 }
 .plain-link {
   color: var(--blue-d);
@@ -356,14 +357,13 @@
   font-size: 13px;
   color: var(--ink2);
 }
+/* a plain word about the week, not a button: no frame */
 .status-word {
   display: inline-block;
-  padding: 2px 8px;
   font-family: var(--px);
   font-size: 8px;
   line-height: 1.6;
-  background: #fff;
-  border: 2px solid var(--ink);
+  color: var(--ink2);
 }
 
 /* a pixel checkbox with a label that may wrap onto several lines */

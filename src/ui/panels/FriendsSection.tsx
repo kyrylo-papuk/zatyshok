@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { PLACES } from '../../game/places';
 import { useLang, useTr } from '../../i18n';
 import { newInvite, openRoom, visit } from '../../net';
-import { friendLink, newFriendInvite, parseFriendLink } from '../../net/social';
-import { MAX_FRIENDS, MAX_PENDING, useApp, useLive, type Friend } from '../../state/store';
+import { CLUBS, friendLink, GIFT_KINDS, newFriendInvite, parseFriendLink, sendGift } from '../../net/social';
+import { configured as googleReady } from '../../google';
+import { dayKey, MAX_FRIENDS, MAX_PENDING, useApp, useLive, type Friend, type GiftKind } from '../../state/store';
 import { AvatarPic, Btn, Card, cx, Icon } from '../kit';
 import { canShare, copyText as copy, share } from '../share';
 import { InterestDots, Interests, statusText } from './ClubsSection';
+import { GoogleClassesCard } from './GoogleCards';
 
 const L = {
   uk: {
@@ -27,6 +29,12 @@ const L = {
     join: 'Приєднатися',
     there: 'ти тут',
     remove: 'Прибрати з друзів',
+    gift: 'Надіслати подарунок',
+    giftPick: 'Що покласти в подарунок?',
+    giftKinds: { hearts: '💛 Сердечка', money: '🪙 Монетки', food: '🍪 Смаколики' },
+    giftSent: (n: string) => `Подарунок для ${n} уже в дорозі 🎁`,
+    giftToday: (n: string) => `Сьогодні подарунок для ${n} уже надіслано. Завтра можна ще один 🙂`,
+    giftOffline: (n: string) => `${n} зараз не в мережі. Подарунок можна надіслати, коли ви обоє онлайн.`,
     removeAsk: (n: string) => `Прибрати «${n}» з друзів?`,
     removeAskOpen: (n: string) =>
       `Прибрати «${n}» з друзів?\n\nТвоя кімната відчиниться наново з новим посиланням, щоб ця людина більше не змогла зайти. Гості, які зараз у тебе, вийдуть, а друзі зможуть зайти знову.`,
@@ -72,6 +80,12 @@ const L = {
     join: 'Join',
     there: 'you are here',
     remove: 'Remove from friends',
+    gift: 'Send a parcel',
+    giftPick: 'What goes into the parcel?',
+    giftKinds: { hearts: '💛 Hearts', money: '🪙 Coins', food: '🍪 Treats' },
+    giftSent: (n: string) => `A parcel for ${n} is on its way 🎁`,
+    giftToday: (n: string) => `Today’s parcel for ${n} has already gone. Another one tomorrow 🙂`,
+    giftOffline: (n: string) => `${n} is offline now. A parcel can be sent when you are both online.`,
     removeAsk: (n: string) => `Remove “${n}” from your friends?`,
     removeAskOpen: (n: string) =>
       `Remove “${n}” from your friends?\n\nYour room will reopen with a new link so that this person cannot come in. Guests who are with you now will leave, and friends can come back in.`,
@@ -135,6 +149,21 @@ function FriendRow({ f }: { f: Friend }) {
   const net = useLive((s) => s.net);
   const mine = useApp((s) => s.profile.interests) ?? [];
   const here = !!on?.room && net.role === 'guest' && net.code === on.room;
+  const sentToday = useApp((s) => s.giftDays['s:' + f.code] === dayKey());
+  const [picking, setPicking] = useState(false);
+  const toast = useLive.getState().showToast;
+
+  // one parcel a day for each friend, and only while the friend is online: there is nowhere to keep it meanwhile
+  const gift = () => {
+    if (sentToday) toast(t.giftToday(f.nick));
+    else if (!on) toast(t.giftOffline(f.nick));
+    else setPicking(!picking);
+  };
+  const give = (kind: GiftKind) => {
+    const how = sendGift(f.code, kind);
+    toast(how === 'ok' ? t.giftSent(f.nick) : how === 'today' ? t.giftToday(f.nick) : t.giftOffline(f.nick));
+    setPicking(false);
+  };
 
   const remove = () => {
     const live = useLive.getState();
@@ -149,6 +178,7 @@ function FriendRow({ f }: { f: Friend }) {
   };
 
   return (
+    <>
     <div className={cx('row nowrap club-member', !on && 'is-away')}>
       <AvatarPic id={f.avatar} size={40} />
       <div className="grow">
@@ -167,8 +197,20 @@ function FriendRow({ f }: { f: Friend }) {
             {on.place ? t.join : t.visit}
           </Btn>
         ))}
+      <Btn small icon="gift" className={cx('gift-btn', sentToday && 'is-done')} aria-label={t.gift} title={t.gift} aria-expanded={picking} onClick={gift} />
       <Btn small icon="close" aria-label={t.remove} title={t.remove} onClick={remove} />
     </div>
+    {picking && (
+      <div className="gift-pick" role="group" aria-label={t.giftPick}>
+        <span className="small">{t.giftPick}</span>
+        {GIFT_KINDS.map((k) => (
+          <Btn small key={k} className={'gift-' + k} onClick={() => give(k)}>
+            {t.giftKinds[k]}
+          </Btn>
+        ))}
+      </div>
+    )}
+    </>
   );
 }
 
@@ -279,6 +321,7 @@ export function FriendsSection() {
       </Card>
 
       <Interests />
+      {!CLUBS && googleReady() && <GoogleClassesCard />}
 
       <Card title={t.safeTitle} tone="cool">
         {t.safe.map((s) => (

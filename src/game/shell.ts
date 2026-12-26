@@ -3,7 +3,7 @@
  * wall, floor, the window frame, curtains, rugs and string lights. They are flat shapes on the same 3-unit
  * pixel grid as the furniture, so that they sit quietly behind it.
  */
-import { FLOORS, FLOOR_Y, ROOM_H, ROOM_W, U, WALLS, WIN, WINDOWS } from './catalog';
+import { FLOORS, FLOOR_Y, ROOM_H, ROOM_W, U, WALLS, WIN, WINDOWS, type RugPattern } from './catalog';
 import { FABRIC, shadeHex } from './palette';
 import type { RoomState } from './types';
 
@@ -360,6 +360,11 @@ export function garlandBulbs(w: number, colors: boolean): { x: number; y: number
 }
 
 const garlandCache = new Map<string, HTMLCanvasElement>();
+/** The browser emptied the canvases it kept (the tab was away): make the cached pictures again when asked. */
+export function dropShellCaches() {
+  garlandCache.clear();
+  rugCache.clear();
+}
 /** A string of lights in art pixels (draw it enlarged U times). */
 export function garlandCanvas(w: number, colors: boolean, lit: boolean): HTMLCanvasElement {
   const id = `${w}|${colors}|${lit}`;
@@ -395,35 +400,57 @@ export function garlandCanvas(w: number, colors: boolean, lit: boolean): HTMLCan
 }
 
 const rugCache = new Map<string, HTMLCanvasElement>();
-/** A flat rug in art pixels (draw it enlarged U times). */
-export function rugCanvas(w: number, h: number, shape: 'oval' | 'rect', fabric: string): HTMLCanvasElement {
-  const id = `${w}x${h}${shape}${fabric}`;
+/** A flat rug in art pixels (draw it enlarged U times): plain with a border, or woven in a pattern. */
+export function rugCanvas(w: number, h: number, shape: 'oval' | 'rect', fabric: string, pattern?: RugPattern): HTMLCanvasElement {
+  const id = `${w}x${h}${shape}${fabric}${pattern ?? ''}`;
   let c = rugCache.get(id);
   if (c) return c;
   const [d, m, l] = (FABRIC[fabric] ?? FABRIC.lavender).ramp;
+  const cream = fabric === 'cream' ? '#b9ad98' : '#f3ead8';
   c = document.createElement('canvas');
   const aw = (c.width = Math.round(w / U));
   const ah = (c.height = Math.round(h / U));
   const ctx = c.getContext('2d')!;
-  const fill = (inset: number, color: string) => {
-    ctx.fillStyle = color;
-    if (shape === 'rect') {
-      ctx.fillRect(inset, inset, aw - inset * 2, ah - inset * 2);
-      return;
-    }
+  /** Is the pixel inside the rug, `inset` pixels in from its edge? */
+  const inside = (x: number, y: number, inset: number) => {
+    if (shape === 'rect') return x >= inset && x < aw - inset && y >= inset && y < ah - inset;
     const ry = ah / 2 - inset;
     const rx = aw / 2 - inset * 2.4;
-    for (let j = 0; j < ah; j++) {
-      const t = (j + 0.5 - ah / 2) / ry;
-      if (Math.abs(t) >= 1) continue;
-      const half = Math.round(Math.sqrt(1 - t * t) * rx);
-      ctx.fillRect(Math.round(aw / 2) - half, j, half * 2, 1);
-    }
+    if (ry <= 0 || rx <= 0) return false;
+    const t = (y + 0.5 - ah / 2) / ry;
+    return Math.abs(t) < 1 && Math.abs(x + 0.5 - aw / 2) <= Math.round(Math.sqrt(1 - t * t) * rx);
   };
-  fill(0, d);
-  fill(1, m);
-  fill(3, l);
-  fill(4, m);
+  const speck = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+  const cy = (ah - 1) / 2;
+  for (let y = 0; y < ah; y++)
+    for (let x = 0; x < aw; x++) {
+      if (!inside(x, y, 0)) continue;
+      let col: string;
+      if (pattern === 'shag') {
+        // long soft pile: a ragged edge and tufts lighter and darker
+        if (!inside(x, y, 1) && speck(x, y) % 3 === 0) continue;
+        const s = speck(x, y) % 9;
+        col = !inside(x, y, 1) ? d : s < 2 ? l : s === 8 ? d : m;
+      } else if (!inside(x, y, 1)) col = d;
+      else if (pattern === 'stripes') col = !inside(x, y, 2) ? m : Math.floor(x / 5) % 2 ? cream : Math.floor(x / 5) % 4 === 0 ? m : l;
+      else if (pattern === 'check') col = !inside(x, y, 2) ? l : (Math.floor(x / 4) + Math.floor((y - 2) / 3)) % 2 ? m : cream;
+      else if (pattern === 'rings') {
+        let ring = 1;
+        while (ring < 12 && inside(x, y, ring + 1)) ring++;
+        col = ring % 3 === 2 ? cream : ring % 3 === 0 ? l : m;
+      } else if (pattern === 'kilim') {
+        // a border line, then a row of diamonds along the middle with dots between them
+        const dx = Math.abs(((x + 4) % 10) - 5);
+        const dy = Math.abs(y - cy);
+        if (!inside(x, y, 2)) col = m;
+        else if (!inside(x, y, 3)) col = cream;
+        else if (dx + dy * 1.5 <= 4.2) col = dx + dy * 1.5 <= 1.6 ? d : cream;
+        else if (!inside(x, y, 5) && (x + y) % 2 === 0) col = l;
+        else col = m;
+      } else col = !inside(x, y, 3) ? m : !inside(x, y, 4) ? l : m;
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, 1, 1);
+    }
   if (shape === 'rect') {
     // fringe on the short ends
     ctx.fillStyle = l;

@@ -93,6 +93,9 @@ PH = {
     # hobbies
     "sewing": (E, 95), "camera": (E, 48), "mic": (E, 37), "bike": (E, 111), "treadmill": (E, 109),
     "printer": (E, 23), "fan_ceiling": (E, 86),
+    # a gamer's corner
+    "monitor_small": (E, 20), "monitor_mid": (E, 16), "monitor_wide": (E, 14), "tv_wall": (E, 24), "tv_old": (E, 26),
+    "router": (E, 17), "pc_mini": (E, 33), "fan_box": (E, 69), "chair_round": (F, 56),
 }
 
 # ------------------------------------------------------------------ LPC extras (regions in 32px tiles)
@@ -302,6 +305,240 @@ def pack(cuts, width):
     return atlas, pos
 
 
+# ------------------------------------------------------------------ made here: things the pack lacks
+# A few small things for a gamer's, a young scientist's and a musician's room, drawn in the pack's colours
+# (letters -> colours below), and some put together from the pack's own sprites.
+INK = {
+    ".": None, "o": OUTLINE,
+    "d": (0x47, 0x42, 0x4F), "g": (0x8C, 0x88, 0x92), "l": (0xC8, 0xC5, 0xCC), "w": (0xF1, 0xEE, 0xE9),
+    "a": WOOD[0], "b": WOOD[1], "c": WOOD[2], "e": WOOD[3],
+    "k": FABRIC[0], "t": FABRIC[1], "T": FABRIC[2],
+    "G": (0xCF, 0xEA, 0xF0), "n": (0x6F, 0xC2, 0x7A), "N": (0x3F, 0x8A, 0x54), "p": (0xE8, 0x79, 0x9B),
+    "u": (0x6A, 0xA9, 0xE0), "U": (0x3E, 0x7A, 0xBD), "y": (0xF2, 0xC9, 0x4C), "r": (0xC8, 0x45, 0x3C),
+    "s": (0xF6, 0xD8, 0x96),
+}
+DRAWN = {
+    "flask_cone": [
+        "..ooooo..",
+        "...oGo...",
+        "...oGo...",
+        "...oGo...",
+        "..oGGGo..",
+        "..oGGGo..",
+        ".oGnnnGo.",
+        ".onnnnno.",
+        "onnNnnnno",
+        "onnnnnNno",
+        ".ooooooo.",
+    ],
+    "flask_round": [
+        "..ooooo..",
+        "...oGo...",
+        "...oGo...",
+        "...oGo...",
+        "..ooGoo..",
+        ".oGGGGGo.",
+        "oGGGGGGGo",
+        "opppppppo",
+        "oppwppppo",
+        ".opppppo.",
+        "..ooooo..",
+    ],
+    "tubes": [
+        "..ooo.ooo.ooo..",
+        "..oGo.oGo.oGo..",
+        "..oGo.oGo.oGo..",
+        "ooooooooooooooo",
+        "oeeeeeeeeeeeeeo",
+        "ooooooooooooooo",
+        "o.ouo.oyo.ono.o",
+        "o.ouo.oyo.ono.o",
+        "o.ooo.ooo.ooo.o",
+        "ooooooooooooooo",
+        "obbbbbbbbbbbbbo",
+        "ooooooooooooooo",
+    ],
+    "microscope": [
+        ".....oooo...",
+        ".....ollo...",
+        ".....oooo...",
+        "..oooogdo...",
+        ".oddddgdo...",
+        ".odoooodo...",
+        ".odo.ogdo...",
+        ".odo.oooo...",
+        ".odo..olo...",
+        ".odo..ooo...",
+        ".odo........",
+        ".odo.ooooooo",
+        ".odo.ollllgo",
+        ".odo.ooooooo",
+        ".odo...oo...",
+        "oooooooooooo",
+        "odddddddddgo",
+        "oooooooooooo",
+    ],
+    "globe": [
+        "...ooooo...",
+        "..ouuuuuo..",
+        ".ounnuuuuo.",
+        "ounnnuuuuuo",
+        "ouunnuunnuo",
+        "ouuuuunnnuo",
+        ".oUuuunnuo.",
+        "..oUUuuuo..",
+        "...ooooo...",
+        ".....o.....",
+        "....obo....",
+        "..ooobooo..",
+        "..oebbbeo..",
+        "..ooooooo..",
+    ],
+    "guitar": [
+        "....ooo....",
+        "....obo....",
+        "....obo....",
+        "....ooo....",
+        "....oao....",
+        "....oao....",
+        "....oao....",
+        "....oao....",
+        "....oao....",
+        "....oao....",
+        "....oao....",
+        "....oao....",
+        "...ooaoo...",
+        "..oeeaeeo..",
+        ".oeeeaeeeo.",
+        ".oeeoooeeo.",
+        ".oeeoaoeeo.",
+        ".oeeoooeeo.",
+        "..oeeeeeo..",
+        ".oeeeeeeeo.",
+        "oeeeeeeeeeo",
+        "oeeeobboeeo",
+        "oeeeeeeeeeo",
+        "oceeeeeeeco",
+        ".occeeecco.",
+        "..ooooooo..",
+    ],
+    "headphones": [
+        "..ooooo..",
+        ".oodddoo.",
+        "ood...doo",
+        "od.....do",
+        "od.....do",
+        "ooo...ooo",
+        "oTo...oTo",
+        "oto...oto",
+        "ooo...ooo",
+    ],
+    "gamepad": [
+        ".ooo.....ooo.",
+        "odddooooodddo",
+        "odlddddddrddo",
+        "olllddddudydo",
+        "odlddooodnddo",
+        "odddo...odddo",
+        ".ooo.....ooo.",
+    ],
+}
+
+
+def art(rows):
+    """A sprite from rows of letters (see INK)."""
+    im = Image.new("RGBA", (len(rows[0]), len(rows)), (0, 0, 0, 0))
+    for y, row in enumerate(rows):
+        if len(row) != len(rows[0]):
+            raise SystemExit("uneven rows in a drawn sprite: " + row)
+        for x, ch in enumerate(row):
+            if INK[ch]:
+                im.putpixel((x, y), INK[ch] + (255,))
+    return im
+
+
+def widen(im, at, by):
+    """The sprite with column `at` repeated `by` more times (a longer table top)."""
+    out = Image.new("RGBA", (im.width + by, im.height), (0, 0, 0, 0))
+    out.paste(im.crop((0, 0, at, im.height)), (0, 0))
+    col = im.crop((at, 0, at + 1, im.height))
+    for i in range(by):
+        out.paste(col, (at + i, 0))
+    out.paste(im.crop((at, 0, im.width, im.height)), (at + by, 0))
+    return out
+
+
+def keyboard():
+    """A synthesizer on a crossed stand."""
+    w = 30
+    im = art(["o" * w, "o" + "d" * (w - 2) + "o", "o" + "wwo" * 9 + "wo", "o" + "wwo" * 9 + "wo", "o" * w] + ["." * w] * 15)
+    for r in range(15):
+        d = round(r * 17 / 14)
+        for x in (6 + d, 7 + d, 23 - d, 22 - d):
+            im.putpixel((x, 5 + r), OUTLINE + (255,))
+    for x in list(range(3, 10)) + list(range(20, 27)):
+        im.putpixel((x, 19), OUTLINE + (255,))
+    return im
+
+
+def pc_gamer(tower, lit):
+    """The pack's PC tower with a dark case and a glass side: three fans, glowing when it is on."""
+    im = tower.copy()
+    px = im.load()
+    ink = OUTLINE_NEW + (255,)
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if a and px[x, y] != ink:
+                px[x, y] = (int(r * 0.3) + 14, int(g * 0.28) + 10, int(b * 0.32) + 20, 255)
+    glass = (0x1C, 0x18, 0x26, 255)
+    fans = [(0x5E, 0xE6, 0xFF), (0xFF, 0x5E, 0xC8), (0x7D, 0xFF, 0x8A)] if lit else [(0x3B, 0x36, 0x44)] * 3
+    for y in range(3, im.height - 3):
+        for x in range(2, im.width - 2):
+            px[x, y] = glass
+    for i, c in enumerate(fans):
+        y = 4 + i * 5
+        for x, yy in [(3, y), (4, y), (5, y), (2, y + 1), (6, y + 1), (2, y + 2), (6, y + 2), (3, y + 3), (4, y + 3), (5, y + 3)]:
+            if 2 <= x < im.width - 2 and yy < im.height - 2:
+                px[x, yy] = c + (255,)
+    return im
+
+
+def lab_cabinet(case):
+    """The pack's open bookcase with glassware and a little plant on its shelves."""
+    im = case.copy()
+    mini = lambda liquid: art([".oo.", ".oG.", "oGGo", "o" + liquid * 2 + "o", "oooo"])
+    plant = art([".n.n.", "nNnNn", ".nNn.", ".ooo.", ".oro."])
+    for x, y, thing in [(3, 5, mini("n")), (8, 5, mini("p")), (12, 5, mini("u")), (3, 16, plant), (9, 16, mini("y")), (13, 16, mini("u"))]:
+        fixed = thing.copy()
+        q = fixed.load()
+        for yy in range(fixed.height):
+            for xx in range(fixed.width):
+                if q[xx, yy][:3] == OUTLINE:
+                    q[xx, yy] = OUTLINE_NEW + (255,)
+        im.alpha_composite(fixed, (x, y))
+    return im
+
+
+def extras(ph):
+    """name -> sprite, for everything made here; `ph` holds the pack's sprites already cut."""
+    out = {name: art(rows) for name, rows in DRAWN.items()}
+    out["keyboard"] = keyboard()
+    # the three units of the pack's server, one on another
+    units = [ph_cut(E, i) for i in (19, 21, 22)]
+    rack = Image.new("RGBA", (units[0].width, sum(u.height for u in units) + 2), (0, 0, 0, 0))
+    y = 0
+    for u in units:
+        rack.paste(u, (0, y))
+        y += u.height + 1
+    out["server"] = rack
+    out["desk_wide"] = widen(ph["desk_drawers"], 8, 38)
+    out["pc_gamer_on"] = pc_gamer(ph["pc_tower"], True)
+    out["pc_gamer_off"] = pc_gamer(ph["pc_tower"], False)
+    out["cabinet_lab"] = lab_cabinet(ph["bookcase_open"])
+    return out
+
+
 # ------------------------------------------------------------------ the view through the window
 # The window opening is 528 x 210 screen units. Each view is cut to that shape at a whole-number scale
 # (264 x 105 pixels at 2 units per pixel, 176 x 70 at 3, 528 x 210 at 1) and saved as up to four pictures:
@@ -337,13 +574,46 @@ def window_cut(im, scale, x0, y0):
     return im.crop((x0, y0, x0 + w, y0 + h))
 
 
+def calm_sky(im, sat=0.55, flat=0.75):
+    """A night sky made quieter: less colour, less difference between its light and dark parts."""
+    im = im.convert("RGBA")
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if not a:
+                continue
+            lum = 0.3 * r + 0.5 * g + 0.2 * b
+            r, g, b = (lum + (c - lum) * sat for c in (r, g, b))
+            px[x, y] = tuple(int(48 + (c - 48) * flat) for c in (r, g, b)) + (a,)
+    return im
+
+
+def calm_night(im, lit=120):
+    """A city at night without neon: every building a soft navy, every bright light a warm dim window."""
+    im = im.convert("RGBA")
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if not a:
+                continue
+            lum = 0.3 * r + 0.5 * g + 0.2 * b
+            if lum >= lit and (x + y) % 2 == 0:
+                # half of the lights stay on, as warm windows
+                px[x, y] = _mix((0x6E, 0x66, 0x62), (0xD8, 0xC0, 0x8E), min(1, (lum - lit) / 110)) + (a,)
+            else:
+                px[x, y] = _mix((0x18, 0x1F, 0x38), (0x33, 0x3F, 0x66), min(1, lum / max(lit, 1))) + (a,)
+    return im
+
+
 def city_view():
     night = os.path.join(SRC, "bg", "night-city")
     day = os.path.join(SRC, "bg", "urban-day")
     sky = day_sky(Image.open(os.path.join(day, "Sky-layer.png")).convert("RGB")).convert("RGBA")
     land = day_city(Image.open(os.path.join(day, "buildings-layer.png")).convert("RGBA"))
-    nsky = Image.open(os.path.join(night, "1.png")).convert("RGBA")
-    nland = layered([os.path.join(night, f"{i}.png") for i in (2, 3, 4, 5)])
+    nsky = calm_sky(Image.open(os.path.join(night, "1.png")))
+    nland = calm_night(layered([os.path.join(night, f"{i}.png") for i in (2, 3, 4, 5)]), 95)
     return {
         "sky": window_cut(layered([sky], 600), 2, 0, 84),
         "land": window_cut(layered([land], 600), 2, 40, 9),
@@ -391,8 +661,8 @@ def skyline_view():
     # 250 pixels wide: the layers repeat sideways, which they are drawn to do
     sky = layered([p("Atmosfere_02"), p("Cloud_02")], 300)
     land = layered([p("Back_02"), p("Front_01"), p("Water_04")], 300)
-    nsky = layered([p("Atmosfere_03"), p("Stars_01"), p("Cloud_01")], 300)
-    nland = layered([p("Back_03"), p("Front_02"), p("Water_03")], 300)
+    nsky = calm_sky(layered([p("Atmosfere_03"), p("Stars_01"), p("Cloud_01")], 300))
+    nland = calm_night(layered([p("Back_03"), p("Front_02"), p("Water_03")], 300))
     x0, y0 = 0, 40
     return {k: window_cut(v, 2, x0, y0) for k, v in {"sky": sky, "land": land, "night-sky": nsky, "night-land": nland}.items()}
 
@@ -403,13 +673,6 @@ def dusk_view():
     ims = [Image.open(os.path.join(d, n + ".png")).convert("RGBA") for n in names]
     ims = [im.crop((0, 0, 272, im.height)) for im in ims]  # the wide layers loop: the left part is one picture
     return {"sky": window_cut(layered(ims), 2, 4, 40)}
-
-
-def cyberpunk_view():
-    d = _bg("cyberpunk", "warped city files", "demo", "assets", "environment")
-    # the sky and the far skyline; the near buildings in front (bg-3) would fill the window
-    ims = [Image.open(os.path.join(d, n)).convert("RGBA") for n in ("bg-1.png", "bg-2.png")]
-    return {"sky": window_cut(layered(ims), 2, 20, 66)}
 
 
 # id -> function returning its pictures; the order here is the order in the game's list
@@ -431,7 +694,6 @@ VIEWS = {
         None, 2, 4, 30,
         place={"parallax-space-ring-planet.png": (89, 45), "parallax-space-big-planet.png": (124, 41)},
     ),
-    "cyberpunk": cyberpunk_view,
     "underwater": lambda: scene(_bg("underwater"), ["1.png", "2.png", "3.png", "4.png", "5.png"], None, 1, 24, 80),
 }
 
@@ -504,6 +766,11 @@ def main():
     info = {}
     for name, (sheet, idx) in PH.items():
         im = ph_cut(sheet, idx)
+        info[name] = facts(im)
+        ph[name] = im
+    for name, im in extras(ph).items():
+        if name in ph:
+            raise SystemExit("duplicate sprite name " + name)
         info[name] = facts(im)
         ph[name] = im
     atlas, pos = pack(ph, 512)

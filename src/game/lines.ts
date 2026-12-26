@@ -24,8 +24,8 @@ export const LINES = {
     bed: ['Вже пізно. Час спати 🌙', 'Сон — це суперсила. На добраніч 😴', 'Завтра буде новий день. Сплю 🌙'],
     morning: ['Доброго ранку! ☀️', 'Новий день — нові сили ☀️', 'Ранок! Час потягнутися 🙆'],
     soon: (mins: number, title: string) =>
-      mins > 10 ? `Через ${mins} хв — ${title}. Ще встигну перепочити ☕` : mins > 5 ? `Через ${mins} хв — ${title}. Час готуватися 📚` : `${title} уже за ${mins} хв! Пора за стіл 📚`,
-    now: (title: string) => `Почалося: ${title}. Вперед! ✨`,
+      mins > 10 ? `Через ${mins} хв — ${title}. Ще встигну перепочити ☕` : mins > 5 ? `Через ${mins} хв — ${title}. Можна потроху готуватися 📚` : `Через ${mins} хв — ${title}. Сяду за стіл 📚`,
+    now: (title: string) => `Починається: ${title} ✨`,
     /** Kind words, said to the student. */
     kind: [
       'Ти важлива людина 💛',
@@ -47,8 +47,8 @@ export const LINES = {
     parcel: [
       'Вам посилка! Усередині: звання найкращої людини дня 🏆',
       'Доставка сердечок ❤️❤️❤️ Підпис: від усіх, хто тебе любить',
-      'Вітаємо, ти переможець! Приз — гарний настрій на весь день 🎉',
-      'Прогноз із майбутнього: колись ти будеш мільйонером. А поки що тримай обійми 🤗',
+      'Вітаємо, перемога твоя! Приз — гарний настрій на весь день 🎉',
+      'Прогноз із майбутнього: колись у тебе буде мільйон. А поки що тримай обійми 🤗',
       'Усередині порожньо… бо найцінніше в цій кімнаті — це ти ✨',
       'Офіційний лист: тобі дозволено відпочити. Печатка, підпис 📜',
       'Замовлення №1: одна порція віри в себе. Оплачено 💛',
@@ -72,8 +72,8 @@ export const LINES = {
     bed: ['It is late. Time to sleep 🌙', 'Sleep is a superpower. Good night 😴', 'Tomorrow is a new day. Off to bed 🌙'],
     morning: ['Good morning! ☀️', 'A new day, new energy ☀️', 'Morning! Time to stretch 🙆'],
     soon: (mins: number, title: string) =>
-      mins > 10 ? `${title} in ${mins} min. Time for a short rest first ☕` : mins > 5 ? `${title} in ${mins} min. Time to get ready 📚` : `${title} in ${mins} min! Time for my desk 📚`,
-    now: (title: string) => `${title} has started. Go! ✨`,
+      mins > 10 ? `${title} in ${mins} min. Time for a short rest first ☕` : mins > 5 ? `${title} in ${mins} min. I can start getting ready 📚` : `${title} in ${mins} min. I’ll sit down at my desk 📚`,
+    now: (title: string) => `${title} is starting ✨`,
     kind: [
       'You matter 💛',
       'You are loved ❤️',

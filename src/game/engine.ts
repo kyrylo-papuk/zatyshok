@@ -1,11 +1,11 @@
 import { ATLAS, loadChar, loadImage, loadSheets, sheetsReady, spriteCanvas } from './atlas';
-import { BACKLESS, CATALOG, FLOOR_Y, FUR, ROOM_H, ROOM_W, ROWS, SILL, U, WALK, WIN, canTurn, fabricOf, gridOf, hasSwitch, newId, petName, sizeOf, spriteOf, woodOf, type ItemDef } from './catalog';
+import { BACKLESS, CATALOG, CELL, CELL_D, FLOOR_ROWS, FLOOR_Y, FUR, ROOM_H, ROOM_W, SILL, U, WALK, WIN, canTurn, fabricOf, gridOf, hasSwitch, newId, petName, sizeOf, spriteOf, woodOf, type ItemDef } from './catalog';
 import { getLang } from '../i18n';
 import { LINES, pickOne } from './lines';
 import { css, hexRGB, lerp, mixRGB, type RGB } from './palette';
-import { cutGlass, GARLAND_WARM, garlandBulbs, garlandCanvas, paintCurtains, paintFloor, paintPlace, paintWall, paintWindowFrame, PANES, pixelFontReady, rugCanvas } from './shell';
+import { cutGlass, dropShellCaches, GARLAND_WARM, garlandBulbs, garlandCanvas, paintCurtains, paintFloor, paintPlace, paintWall, paintWindowFrame, PANES, pixelFontReady, rugCanvas } from './shell';
 import type { AvatarNet, Dir, LightMode, PlacedItem, RoomState } from './types';
-import { DEFAULT_VIEW, VIEW, viewFile, viewParts, type ViewPart } from './views';
+import { VIEW, viewFile, viewOf, viewParts, type ViewPart } from './views';
 import { weatherOf, type WeatherKind } from './weather';
 
 /** The pictures of one window view; the dark ones are made from the day ones when the pack has no night. */
@@ -127,8 +127,14 @@ export interface EngineHooks {
   music?(): boolean;
   /** The arcade machine was tapped. */
   arcade?(): void;
+  /** Somebody else in the room was pressed on; x, y are where on the page (CSS px). */
+  person?(id: string, x: number, y: number): void;
   /** The disco ball was tapped. */
   disco?(): void;
+  /** Esc was pressed while arranging the room with nothing picked up: the student is done. */
+  editDone?(): void;
+  /** A friend's parcel was opened. */
+  giftOpened?(id: string): void;
 }
 
 interface Actor {
@@ -160,7 +166,9 @@ interface Ghost {
 }
 
 interface Particle {
-  kind: 'z' | 'heart' | 'steam' | 'drop' | 'note' | 'spark';
+  kind: 'z' | 'heart' | 'steam' | 'drop' | 'note' | 'spark' | 'coin' | 'food';
+  /** Sideways drift, units per second. */
+  vx?: number;
   x: number;
   y: number;
   age: number;
@@ -186,6 +194,41 @@ const INTRO_FALL = 0.26;
 const INTRO_HOP = 0.2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** How many dances there are. */
+export const DANCES = 5;
+/**
+ * One moment of a dance: the frame of the character sheet (row, column) and how far the figure is from its
+ * place (dx sideways, dy up is negative), in room units. `t` is seconds; a beat is 0.45 s.
+ */
+function danceMove(style: number, t: number): { row: number; col: number; dx: number; dy: number } {
+  const b = t / 0.45;
+  const hop = Math.abs(Math.sin(Math.PI * b));
+  switch (style) {
+    case 2: {
+      // a turn on the spot with little hops
+      const dir = (['S', 'W', 'N', 'E'] as const)[Math.floor(b * 2) % 4];
+      return { row: 4 + ROW[dir], col: 0, dx: 0, dy: Math.round(-hop * 6) };
+    }
+    case 3:
+      // steps from side to side
+      return { row: ROW.S, col: 1 + (Math.floor(t * 10) % 8), dx: Math.round(Math.sin((Math.PI * b) / 2) * 16), dy: 0 };
+    case 4:
+      // jumps with the arms up
+      return { row: 12 + ROW.S, col: hop > 0.3 ? 2 : 1, dx: 0, dy: Math.round(-hop * 18) };
+    case 5: {
+      // waves to one side, then to the other
+      const dir = Math.floor(b / 2) % 2 ? 'W' : 'E';
+      return { row: 12 + ROW[dir], col: [0, 1, 2, 1][Math.floor(b * 2) % 4], dx: Math.round(Math.sin(Math.PI * b) * 6), dy: 0 };
+    }
+    default: {
+      // arms up, a look to one side, arms up, a look to the other
+      const phase = Math.floor(b) % 4;
+      if (phase % 2 === 0) return { row: 12 + ROW.S, col: Math.floor(t * 5) % 2 === 0 ? 2 : 1, dx: 0, dy: 0 };
+      return { row: 4 + ROW[phase === 1 ? 'W' : 'E'], col: 0, dx: 0, dy: 0 };
+    }
+  }
+}
 
 /** A night version of a day picture: the sky turns deep blue, the land a dark silhouette that keeps a little of its colour. */
 function dimmed(img: HTMLImageElement, land: boolean): HTMLCanvasElement {
@@ -266,7 +309,16 @@ export class RoomEngine {
   private support = new Map<string, Support>();
 
   private self: Actor;
-  private target: Pt | null = null;
+  /** Where the own avatar is walking to, and the corners on the way there round the furniture. */
+  private goal: Pt | null = null;
+  private path: Pt[] = [];
+  private get target(): Pt | null {
+    return this.goal;
+  }
+  private set target(p: Pt | null) {
+    this.goal = p;
+    this.path = p ? this.route(p) : [];
+  }
   private after: (() => void) | null = null;
   private lastSent = 0;
   private remotes = new Map<string, Actor>();
@@ -279,6 +331,8 @@ export class RoomEngine {
 
   /** The avatar lives a life of its own (a setting): it walks about the room and finds itself things to do. */
   autopilot = true;
+  /** It may think aloud about what it is doing (a setting). */
+  talkative = true;
   /** Seconds after a press anywhere on the page before it goes on by itself (tests change it). */
   idleAfter = 5;
   /** Seconds it waits where the student sent it before it goes on by itself (tests change it). */
@@ -318,7 +372,7 @@ export class RoomEngine {
   /** The cinema's disco ball is on (everybody in the hall sees the same). */
   disco = false;
   /** A parcel left by the door, waiting to be opened. */
-  private gift: { x: number; y: number; text: string; born: number } | null = null;
+  private gift: { x: number; y: number; text: string; born: number; from?: { id: string; kind: 'hearts' | 'money' | 'food' } } | null = null;
   /** Watering a plant: drops fall on it until then. */
   private water: { x: number; y: number; until: number } | null = null;
   /** A thought only this screen shows (lesson reminders, what the avatar is up to). */
@@ -342,6 +396,7 @@ export class RoomEngine {
   private selectedId: string | null = null;
   private drag: null | { type: 'avatar' | 'item' | 'tap'; id?: string; sx: number; sy: number; moved: boolean; px: number; py: number; gx: number; gy: number } = null;
   private bubbles = new Map<string, HTMLDivElement>();
+  private faces: Record<string, HTMLElement> = {};
   private bubbleT = 0;
 
   constructor(
@@ -362,6 +417,9 @@ export class RoomEngine {
     [this.out, this.octx] = make();
     [this.shell] = make();
     [this.drapes] = make();
+    // a browser may empty canvases while the tab is out of sight or when its graphics process restarts
+    for (const c of [this.shell, this.drapes, this.scene, this.out, view]) c.addEventListener('contextrestored', this.repaint);
+    document.addEventListener('visibilitychange', this.repaint);
     this.vctx = view.getContext('2d')!;
     this.self = {
       id: 'self',
@@ -394,7 +452,7 @@ export class RoomEngine {
     this.self.net.y = this.self.ry = start.y;
     this.ensureChar(profile.avatar);
     void loadSheets();
-    this.viewPics(this.room.view ?? DEFAULT_VIEW);
+    this.viewPics(viewOf(this.room.view));
     this.setPixelScale(1);
     view.addEventListener('pointerdown', this.onDown);
     view.addEventListener('pointermove', this.onMove);
@@ -409,8 +467,22 @@ export class RoomEngine {
     this.emitSelf(true);
   }
 
+  /** Paint the kept pictures (walls and floor, curtains, rugs, night views) again: the browser may have emptied them. */
+  private repaint = () => {
+    this.shellKey = '';
+    this.drapesKey = '\0';
+    frost = null;
+    dropShellCaches();
+    for (const [id, pics] of this.views) {
+      const parts = viewParts(id);
+      if (pics.sky instanceof HTMLImageElement && !parts.includes('night-sky')) pics['dark-sky'] = dimmed(pics.sky, false);
+      if (pics.land instanceof HTMLImageElement && !parts.includes('night-land')) pics['dark-land'] = dimmed(pics.land, true);
+    }
+  };
+
   destroy() {
     this.dead = true;
+    document.removeEventListener('visibilitychange', this.repaint);
     cancelAnimationFrame(this.raf);
     const c = this.view;
     c.removeEventListener('pointerdown', this.onDown);
@@ -669,6 +741,7 @@ export class RoomEngine {
     n.dir = 'S';
     n.item = undefined;
     n.seat = undefined;
+    n.sat = undefined;
     this.activity = null;
     this.resolveStatus();
     this.target = null;
@@ -700,6 +773,7 @@ export class RoomEngine {
     if (!this.danceUntil) return;
     this.danceUntil = 0;
     this.self.net.emote = undefined;
+    this.self.net.dance = undefined;
   }
 
   /** Runs `f` as the avatar's own doing. */
@@ -710,6 +784,11 @@ export class RoomEngine {
     } finally {
       this.auto = false;
     }
+  }
+
+  /** A remark of the avatar's own, unless they were switched off. */
+  private mutter(text: string) {
+    if (this.talkative) this.think(text);
   }
 
   /** A thought in the avatar's bubble that only this screen shows. */
@@ -742,7 +821,7 @@ export class RoomEngine {
       const h = new Date().getHours();
       if (h >= 7 && h < 22) {
         this.asOwn(() => this.standUp());
-        this.think(pickOne(LINES[getLang()].morning));
+        this.mutter(pickOne(LINES[getLang()].morning));
         this.nextOwn = this.time + 4;
       }
       return;
@@ -818,7 +897,7 @@ export class RoomEngine {
     }
     // it changes what it does every half a minute or so: a thought about it now and then, not every time
     const say = (lines: readonly string[]) => {
-      if (talk && (kind || Math.random() < 0.35)) this.think(pickOne(lines));
+      if (talk && (kind || Math.random() < 0.35)) this.mutter(pickOne(lines));
     };
     /** Walk somewhere, then do `then` on arrival. */
     const go = (x: number, y: number, then: () => void) => {
@@ -836,7 +915,7 @@ export class RoomEngine {
     switch (pick) {
       case 'bed':
         if (!this.asOwn(() => this.goSleep())) return '';
-        if (talk) this.think(pickOne(L.bed));
+        if (talk) this.mutter(pickOne(L.bed));
         break;
       case 'study':
       case 'play': {
@@ -913,6 +992,8 @@ export class RoomEngine {
         if (n.pose !== 'stand') this.asOwn(() => this.standUp());
         this.danceUntil = this.time + 7;
         this.dancePhase = -1;
+        n.dance = 1 + Math.floor(Math.random() * DANCES);
+        this.emitSelf(true);
         say(L.dance);
         break;
       case 'floor': {
@@ -944,6 +1025,7 @@ export class RoomEngine {
       if (this.danceUntil) {
         this.danceUntil = 0;
         n.emote = undefined;
+        n.dance = undefined;
         n.dir = 'S';
         this.emitSelf(true);
       }
@@ -952,34 +1034,42 @@ export class RoomEngine {
     const phase = Math.floor(this.time / 0.45) % 4;
     if (phase === this.dancePhase) return;
     this.dancePhase = phase;
+    // the moves themselves are drawn from `net.dance` (danceMove), the same on every screen
     if (phase % 2 === 0) {
-      n.emote = Date.now();
       const h = this.headOf(this.self);
       this.particles.push({ kind: 'note', x: h.x + (Math.random() - 0.5) * 50, y: h.y + 12, age: 0, life: 1.7, seed: Math.floor(Math.random() * 3) });
-    } else {
-      n.emote = undefined;
-      n.dir = phase === 1 ? 'W' : 'E';
     }
-    this.emitSelf(true);
   }
 
-  /** The dance button: dance until the next step somewhere, or until it is pressed again. Says whether dancing now. */
-  dance(): boolean {
+  /**
+   * The dance button: each press starts the next of the dances; a press after the last one stops. A dance also
+   * ends with the next step somewhere. Returns the number of the dance going on now (0: not dancing).
+   */
+  dance(): number {
     const n = this.self.net;
-    if (this.danceUntil > this.time) {
+    const next = this.danceUntil > this.time ? (n.dance ?? 1) + 1 : 1;
+    if (next > DANCES) {
       this.stopDance();
       n.dir = 'S';
       this.emitSelf(true);
-      return false;
+      return 0;
     }
     this.mine();
     if (n.pose !== 'stand' && n.pose !== 'walk') this.standUp();
     this.target = null;
     this.after = null;
     n.pose = 'stand';
+    n.dir = 'S';
+    n.emote = undefined;
+    n.dance = next;
     this.danceUntil = Infinity;
     this.dancePhase = -1;
-    return true;
+    this.emitSelf(true);
+    return next;
+  }
+  /** The number of the dance going on (0: not dancing). */
+  get danceNow(): number {
+    return this.danceUntil > this.time ? (this.self.net.dance ?? 1) : 0;
   }
   get dancing(): boolean {
     return this.danceUntil > this.time;
@@ -999,13 +1089,16 @@ export class RoomEngine {
     return i === undefined ? 0 : this.fall(this.intro - INTRO_WALL - i * this.introGap);
   }
 
-  /** A parcel is left by the door with a kind word inside (own room only; one at a time). */
-  leaveGift(text: string): boolean {
+  /**
+   * A parcel is left by the door with a kind word inside (own room only; one at a time). One sent by a friend
+   * says `from`: its id in the list of waiting parcels and what flies out of it when it is opened.
+   */
+  leaveGift(text: string, from?: { id: string; kind: 'hearts' | 'money' | 'food' }): boolean {
     if (this.gift || !this.canMoment()) return false;
     const door = this.room.items.find((i) => i.kind.startsWith('door') && this.boxes.has(i.id));
     const b = door ? this.boxes.get(door.id)! : null;
     const spot = this.freeSpot(b ? b.x + b.w / 2 : WALK.x0 + 34, WALK.y0 + 12);
-    this.gift = { x: spot.x, y: spot.y, text, born: this.time };
+    this.gift = { x: spot.x, y: spot.y, text, born: this.time, from };
     return true;
   }
   get giftWaiting(): boolean {
@@ -1015,7 +1108,12 @@ export class RoomEngine {
     const g = this.gift;
     if (!g) return;
     this.gift = null;
-    for (let i = 0; i < 5; i++) this.particles.push({ kind: i % 2 ? 'spark' : 'heart', x: g.x + (i - 2) * 13, y: g.y - 30 - (i % 2) * 10, age: -i * 0.07, life: 1.4, seed: i });
+    if (g.from) {
+      // a friend's parcel: a little fountain of what they chose
+      const kind = g.from.kind === 'money' ? 'coin' : g.from.kind === 'food' ? 'food' : 'heart';
+      for (let i = 0; i < 16; i++) this.particles.push({ kind, x: g.x + (Math.random() - 0.5) * 16, y: g.y - 26, vx: (i - 7.5) * 9 + (Math.random() - 0.5) * 8, age: -i * 0.06, life: 1.9, seed: i });
+      this.hooks.giftOpened?.(g.from.id);
+    } else for (let i = 0; i < 5; i++) this.particles.push({ kind: i % 2 ? 'spark' : 'heart', x: g.x + (i - 2) * 13, y: g.y - 30 - (i % 2) * 10, age: -i * 0.07, life: 1.4, seed: i });
     this.moment(g.text);
   }
 
@@ -1023,7 +1121,7 @@ export class RoomEngine {
 
   /** The weather this room should show now. */
   private weatherWanted(): WeatherKind {
-    return weatherOf(this.room.weather, this.room.view ?? DEFAULT_VIEW, Date.now(), this.rain);
+    return weatherOf(this.room.weather, viewOf(this.room.view), Date.now(), this.rain);
   }
 
   /** How grey the sky is, 0…1 (rain or snow falling). */
@@ -1042,7 +1140,7 @@ export class RoomEngine {
 
   /** A little plane crosses the window towing a banner. False when it would not be seen (night, space, under water). */
   flyBy(text: string): boolean {
-    const id = this.room.view ?? DEFAULT_VIEW;
+    const id = viewOf(this.room.view);
     if (this.plane || NO_PLANE.has(id) || (!VIEW[id]?.timeless && this.dayNow < 0.3) || this.overcast() > 0.3) return false;
     this.plane = { t0: this.time, dur: 16, dir: Math.random() < 0.5 ? 1 : -1, row: Math.floor(Math.random() * 4), y: WIN.y + 88 + Math.round(Math.random() * 16), text, banner: bannerCanvas(text) };
     return true;
@@ -1193,9 +1291,9 @@ export class RoomEngine {
     if (def.layer === 'ceil') return true;
     if (def.layer === 'wall') return !!def.toFloor || (c.y >= 15 && c.y + h <= FLOOR_Y - 21);
     if (def.layer === 'rug') return c.y - h >= FLOOR_Y + 3 && c.y <= ROOM_H - 3;
-    if (def.layer === 'floor') return ROWS.includes(c.y) && !this.rowClash(c, w, ignore);
+    if (def.layer === 'floor') return FLOOR_ROWS.includes(c.y) && !this.rowClash(c, w, ignore);
     const sup = this.supportOf(c, this.surfaces(ignore));
-    if (sup.floor) return !!def.floorOk && ROWS.includes(c.y) && !this.rowClash(c, w, ignore);
+    if (sup.floor) return !!def.floorOk && FLOOR_ROWS.includes(c.y) && !this.rowClash(c, w, ignore);
     return !this.room.items.some((o) => !ignore.has(o.id) && CATALOG[o.kind]?.layer === 'top' && Math.abs(o.y - c.y) <= 2 && overlap(o.x, sizeOf(CATALOG[o.kind], o)[0], c.x, w) > 3);
   }
 
@@ -1205,14 +1303,16 @@ export class RoomEngine {
     const g = gridOf(def);
     const [w, h] = sizeOf(def, base);
     const snap = (v: number) => Math.round(v / g) * g;
-    const x = clamp(snap(p.x - grab.x), 0, ROOM_W - w);
+    // furniture on the floor goes square by square; things on the wall and on tables, pixel by pixel
+    const gx = def.layer === 'floor' ? CELL : g;
+    const x = clamp(Math.round((p.x - grab.x) / gx) * gx, 0, ROOM_W - w);
     const bottom = p.y - grab.y + h;
     let y: number;
     if (def.layer === 'wall') y = def.toFloor ? FLOOR_Y - h : clamp(snap(p.y - grab.y), 15, FLOOR_Y - 21 - h);
     else if (def.layer === 'ceil') y = 0;
     else if (def.layer === 'rug') y = clamp(snap(bottom), FLOOR_Y + 3 + h, ROOM_H - 3);
     else {
-      const row = ROWS.reduce((a, b) => (Math.abs(b - bottom) < Math.abs(a - bottom) ? b : a));
+      const row = FLOOR_ROWS.reduce((a, b) => (Math.abs(b - bottom) < Math.abs(a - bottom) ? b : a));
       y = row;
       if (def.layer === 'top') {
         const cx = x + w / 2;
@@ -1276,10 +1376,9 @@ export class RoomEngine {
       if (!od?.desk || o.id === item.id) continue;
       const w = sizeOf(od, o)[0];
       if (def.seat.face === 'front') {
-        // a table one row nearer to the viewer, in front of the knees
-        const next = ROWS[ROWS.indexOf(item.y) + 1];
-        if (o.y === next && s.x >= o.x - 6 && s.x <= o.x + w + 6) return o;
-      } else if (o.y === item.y) {
+        // a table a little nearer to the viewer, in front of the knees
+        if (o.y > item.y && o.y - item.y <= 3 * CELL_D && s.x >= o.x - 6 && s.x <= o.x + w + 6) return o;
+      } else if (Math.abs(o.y - item.y) <= CELL_D) {
         const gap = s.dir === 'W' ? s.x - (o.x + w) : o.x - s.x;
         if (gap >= -30 && gap <= 48) return o;
       }
@@ -1300,6 +1399,7 @@ export class RoomEngine {
     n.x = this.self.rx = s.x;
     n.y = this.self.ry = s.y;
     n.dir = s.dir;
+    if (n.item !== item.id || n.seat !== idx || !n.sat) n.sat = Date.now();
     n.item = item.id;
     n.seat = idx;
     n.pose = def.bed ? 'sleep' : 'sit';
@@ -1327,6 +1427,94 @@ export class RoomEngine {
     this.after = null;
   }
 
+  /** Is this spot of the floor taken by a thing that stands there (with a little room for the shoulders)? */
+  private blocked(x: number, y: number): boolean {
+    for (const item of this.room.items) {
+      const def = CATALOG[item.kind];
+      if (!def || !(def.layer === 'floor' || (def.layer === 'top' && this.support.get(item.id)?.floor))) continue;
+      const b = this.boxes.get(item.id);
+      if (b && x > b.x - 8 && x < b.x + b.w + 8 && y > item.y - DEPTH + 4 && y < item.y + 4) return true;
+    }
+    return false;
+  }
+
+  /** Can one walk straight from a to b without going through furniture? */
+  private clearWay(a: Pt, b: Pt): boolean {
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6);
+    for (let i = 1; i < steps; i++) if (this.blocked(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps)) return false;
+    return true;
+  }
+
+  /**
+   * The corners to walk through on the way from where the avatar stands to `to`, round the furniture
+   * (empty when the straight way is free). When there is no way round, or the place itself is taken,
+   * it is empty too: then the avatar simply goes straight through.
+   */
+  private route(to: Pt): Pt[] {
+    const n = this.self?.net;
+    if (!n || !this.room) return [];
+    const from = { x: n.x, y: n.y };
+    if (this.clearWay(from, to) || this.blocked(to.x, to.y)) return [];
+    // the floor as squares; a search for the shortest way over the free ones
+    const cols = Math.ceil((WALK.x1 - WALK.x0) / CELL) + 1;
+    const rows = Math.ceil((WALK.y1 - WALK.y0) / CELL_D) + 1;
+    const at = (c: number, r: number): Pt => ({ x: Math.min(WALK.x1, WALK.x0 + c * CELL), y: Math.min(WALK.y1, WALK.y0 + r * CELL_D) });
+    const cellOf = (p: Pt) => clamp(Math.round((p.y - WALK.y0) / CELL_D), 0, rows - 1) * cols + clamp(Math.round((p.x - WALK.x0) / CELL), 0, cols - 1);
+    const free = new Uint8Array(cols * rows);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) free[r * cols + c] = this.blocked(at(c, r).x, at(c, r).y) ? 0 : 1;
+    const start = cellOf(from);
+    const end = cellOf(to);
+    free[start] = 1;
+    if (!free[end]) return [];
+    const cost = new Float32Array(cols * rows).fill(Infinity);
+    const prev = new Int32Array(cols * rows).fill(-1);
+    const open = [start];
+    cost[start] = 0;
+    while (open.length) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[bi]]) bi = i;
+      const cur = open.splice(bi, 1)[0];
+      if (cur === end) break;
+      const cc = cur % cols;
+      const cr = (cur - cc) / cols;
+      for (let dr = -1; dr <= 1; dr++)
+        for (let dc = -1; dc <= 1; dc++) {
+          const c = cc + dc;
+          const r = cr + dr;
+          if ((!dr && !dc) || c < 0 || r < 0 || c >= cols || r >= rows || !free[r * cols + c]) continue;
+          // no cutting the corner of a thing
+          if (dr && dc && (!free[cr * cols + c] || !free[r * cols + cc])) continue;
+          const next = r * cols + c;
+          const d = cost[cur] + Math.hypot(dc * CELL, dr * CELL_D);
+          if (d < cost[next]) {
+            if (cost[next] === Infinity) open.push(next);
+            cost[next] = d;
+            prev[next] = cur;
+          }
+        }
+    }
+    if (prev[end] < 0) return [];
+    const cells: Pt[] = [];
+    for (let c = prev[end]; c >= 0 && c !== start; c = prev[c]) cells.unshift(at(c % cols, Math.floor(c / cols)));
+    // keep only the corners: from each point, go on to the farthest one that can be seen
+    const out: Pt[] = [];
+    let here = from;
+    let i = 0;
+    while (i < cells.length) {
+      if (this.clearWay(here, to)) break;
+      let far = i;
+      for (let j = cells.length - 1; j > i; j--)
+        if (this.clearWay(here, cells[j])) {
+          far = j;
+          break;
+        }
+      out.push(cells[far]);
+      here = cells[far];
+      i = far + 1;
+    }
+    return out;
+  }
+
   /** A place to stand near (x, y): inside the floor, and not hidden behind tall furniture. */
   private freeSpot(x: number, y: number): Pt {
     x = clamp(x, WALK.x0, WALK.x1);
@@ -1337,6 +1525,14 @@ export class RoomEngine {
       const b = this.boxes.get(item.id);
       if (!b || b.h < 60) continue;
       if (x > b.x - 8 && x < b.x + b.w + 8 && y > item.y - DEPTH && y <= item.y + 2) y = Math.min(WALK.y1, item.y + 8);
+    }
+    // not on top of somebody who stands there: a step to the side (away from them, or back in from the wall)
+    for (let tries = 0; tries < 6; tries++) {
+      const o = [...this.remotes.values()].find((a) => (a.net.pose === 'stand' || a.net.pose === 'floorsit') && Math.abs(a.net.x - x) < 30 && Math.abs(a.net.y - y) < 12);
+      if (!o) break;
+      const side = x === o.net.x ? (tries % 2 ? -1 : 1) : Math.sign(x - o.net.x);
+      const nx = o.net.x + side * 34;
+      x = nx < WALK.x0 || nx > WALK.x1 ? o.net.x - side * 34 : nx;
     }
     return { x: Math.round(x), y: Math.round(y) };
   }
@@ -1395,6 +1591,16 @@ export class RoomEngine {
     const n = this.self.net;
     if (n.pose === 'sleep') return Math.abs(p.x - a.x) < 50 && p.y > a.y - 4 && p.y < a.y + 60;
     return Math.abs(p.x - this.self.rx) < 26 && p.y > a.y - 4 && p.y < this.self.ry + 6;
+  }
+
+  /** Somebody else under the pointer (the front one when two overlap). */
+  private hitOther(p: Pt): Actor | null {
+    let hit: Actor | null = null;
+    for (const a of this.remotes.values()) {
+      const h = this.headOf(a);
+      if (Math.abs(p.x - a.rx) < 24 && p.y > h.y - 6 && p.y < Math.max(a.ry, h.y + 40) + 6 && (!hit || a.ry > hit.ry)) hit = a;
+    }
+    return hit;
   }
 
   /** The cat under the pointer (the front one when two overlap). */
@@ -1497,7 +1703,7 @@ export class RoomEngine {
     if (this.drag?.moved) return 'grabbing';
     if (this.editMode) return this.hitItem(p) ? 'grab' : 'default';
     if (this.hitSelf(p)) return 'grab';
-    if (this.hitPet(p)) return 'pointer';
+    if (this.hitPet(p) || (this.hooks.person && this.hitOther(p))) return 'pointer';
     const def = this.liveHit(p)?.def;
     return def ? 'pointer' : 'default';
   }
@@ -1569,6 +1775,7 @@ export class RoomEngine {
       n.pose = 'stand';
       n.item = undefined;
       n.seat = undefined;
+      n.sat = undefined;
       this.resolveStatus();
       this.target = null;
       this.after = null;
@@ -1576,6 +1783,11 @@ export class RoomEngine {
       return;
     }
     if (drag.moved) return;
+    const other = this.hooks.person ? this.hitOther(p) : null;
+    if (other) {
+      this.hooks.person!(other.id, e.clientX, e.clientY);
+      return;
+    }
     if (this.gift && Math.abs(p.x - this.gift.x) < 26 && p.y > this.gift.y - 40 && p.y < this.gift.y + 8) {
       this.openGift();
       return;
@@ -1626,7 +1838,8 @@ export class RoomEngine {
       if (this.placing) {
         this.startPlacing(null);
         this.hooks.placingDone();
-      } else this.select(null);
+      } else if (this.selectedId) this.select(null);
+      else this.hooks.editDone?.();
     }
   };
 
@@ -1650,16 +1863,27 @@ export class RoomEngine {
       this.self.ry = clamp(this.drag!.py + 44, 110, ROOM_H - 4);
       this.self.moving = false;
     } else if (this.target) {
-      const dx = this.target.x - n.x;
-      const dy = this.target.y - n.y;
+      // towards the next corner of the way round the furniture, or straight to the place itself
+      const via = this.path[0] ?? this.target;
+      const dx = via.x - n.x;
+      const dy = via.y - n.y;
       const dist = Math.hypot(dx, dy);
+      let left = dist;
+      for (let i = 0; i < this.path.length; i++) {
+        const to = this.path[i + 1] ?? this.target;
+        left += Math.hypot(to.x - this.path[i].x, to.y - this.path[i].y);
+      }
       // it sets off gently and slows down over the last steps
-      this.pace = Math.min(WALK_SPEED, 45 + dist * 5, this.pace + 900 * dt);
+      this.pace = Math.min(WALK_SPEED, 45 + left * 5, this.pace + 900 * dt);
       const step = this.pace * dt;
       n.pose = 'walk';
       if (Math.abs(dx) >= Math.abs(dy) * 0.7) n.dir = dx > 0 ? 'E' : 'W';
       else if (dist > 0.01) n.dir = dy > 0 ? 'S' : 'N';
-      if (dist <= step) {
+      if (dist <= step && this.path.length) {
+        n.x = via.x;
+        n.y = via.y;
+        this.path.shift();
+      } else if (dist <= step) {
         n.x = this.target.x;
         n.y = this.target.y;
         this.target = null;
@@ -1683,6 +1907,18 @@ export class RoomEngine {
       this.self.ry = n.y;
       this.self.moving = false;
       if (n.pose === 'walk') n.pose = 'stand';
+    }
+    // two took the same seat at the same moment: the one who sat down later gets up again
+    if (n.item && (n.pose === 'sit' || n.pose === 'sleep')) {
+      const mine = n.sat ?? 0;
+      for (const a of this.remotes.values()) {
+        if (a.net.item !== n.item || (a.net.seat ?? 0) !== (n.seat ?? 0) || (a.net.pose !== 'sit' && a.net.pose !== 'sleep')) continue;
+        const theirs = a.net.sat ?? 0;
+        if (theirs < mine || (theirs === mine && a.net.nick < n.nick)) {
+          this.asOwn(() => this.standUp());
+          break;
+        }
+      }
     }
     // other people: ease to their reported position
     for (const a of this.remotes.values()) {
@@ -1824,7 +2060,7 @@ export class RoomEngine {
   private drawItem(ctx: CanvasRenderingContext2D, item: PlacedItem, b: Box, lit: boolean) {
     const def = CATALOG[item.kind];
     if (def.rug) {
-      ctx.drawImage(rugCanvas(def.rug.w, def.rug.h, def.rug.shape, fabricOf(def, item) ?? 'lavender'), b.x, b.y, b.w, b.h);
+      ctx.drawImage(rugCanvas(def.rug.w, def.rug.h, def.rug.shape, fabricOf(def, item) ?? 'lavender', def.rug.pattern), b.x, b.y, b.w, b.h);
       return;
     }
     const on = item.on ?? !!def.light;
@@ -2076,6 +2312,8 @@ export class RoomEngine {
     const o = this.octx;
     o.imageSmoothingEnabled = false;
     o.globalCompositeOperation = 'source-over';
+    // never paint over the last frame: whatever is missing must not leave trails
+    o.clearRect(0, 0, ROOM_W, ROOM_H);
     this.drawView(o, hour, day);
     o.drawImage(this.scene, 0, 0);
     o.globalCompositeOperation = 'lighter';
@@ -2185,7 +2423,7 @@ export class RoomEngine {
     ctx.clip();
     ctx.fillStyle = '#16204a';
     ctx.fillRect(x, y, w, h);
-    const id = this.room.view ?? DEFAULT_VIEW;
+    const id = viewOf(this.room.view);
     const v = this.viewPics(id);
     const timeless = !!VIEW[id]?.timeless;
     if (timeless) day = 1;
@@ -2376,6 +2614,8 @@ export class RoomEngine {
     let row: number;
     let col: number;
     let anchor = 62;
+    let sway = 0;
+    let lift = 0;
     const walking = dragging ? false : a.moving;
     if (dragging) {
       row = 12 + ROW.S;
@@ -2392,6 +2632,12 @@ export class RoomEngine {
     } else if (walking) {
       row = ROW[n.dir];
       col = 1 + (Math.floor(a.walkT * 10) % 8);
+    } else if (n.dance && n.pose === 'stand') {
+      const m = danceMove(n.dance, this.time);
+      row = m.row;
+      col = m.col;
+      sway = m.dx;
+      lift = m.dy;
     } else if (n.emote && Date.now() - n.emote < 1700) {
       row = 12 + ROW.S;
       col = Math.floor(this.time * 5) % 2 === 0 ? 2 : 1;
@@ -2402,10 +2648,10 @@ export class RoomEngine {
     if (n.pose === 'stand' || n.pose === 'walk' || n.pose === 'floorsit' || dragging) {
       ctx.fillStyle = 'rgba(40,24,50,0.2)';
       ctx.beginPath();
-      ctx.ellipse(cx, fy + (dragging ? 4 : 0), dragging ? 15 : 20, dragging ? 5 : 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + sway, fy + (dragging ? 4 : 0), dragging ? 15 : 20 + lift / 3, dragging ? 5 : 7, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.drawImage(img, col * 64, row * 64, 64, 64, cx - 32 * C, fy - anchor * C, 64 * C, 64 * C);
+    ctx.drawImage(img, col * 64, row * 64, 64, 64, cx + sway - 32 * C, fy + lift - anchor * C, 64 * C, 64 * C);
   }
 
   /** Somebody in bed. Returns false when the bed cannot be found (then the caller draws them standing). */
@@ -2547,6 +2793,52 @@ export class RoomEngine {
         px(x + 2, y, 1, 4);
         px(x + 4, y, 1, 1);
         px(x + 6, y + 2, 1, 1);
+      } else if (p.kind === 'coin' || p.kind === 'food') {
+        // thrown up out of a parcel: up, over and down again
+        const x = Math.round(p.x + (p.vx ?? 0) * p.age);
+        const y = Math.round(p.y - 150 * p.age + 110 * p.age * p.age);
+        ctx.globalAlpha = Math.min(1, a * 2.5);
+        if (p.kind === 'coin') {
+          const thin = Math.abs(Math.sin(p.age * 9 + p.seed)) < 0.35;
+          ctx.fillStyle = '#b97a14';
+          px(x + (thin ? 2 : 0), y, thin ? 2 : 6, 6);
+          ctx.fillStyle = '#ffd04a';
+          px(x + (thin ? 2 : 1), y + 1, thin ? 1 : 4, 4);
+          ctx.fillStyle = '#fff3b0';
+          px(x + 2, y + 1, 1, 2);
+        } else if (p.seed % 3 === 0) {
+          // a cookie
+          ctx.fillStyle = '#9a6234';
+          px(x + 1, y, 4, 6);
+          px(x, y + 1, 6, 4);
+          ctx.fillStyle = '#d9a25c';
+          px(x + 1, y + 1, 4, 4);
+          ctx.fillStyle = '#5a3418';
+          px(x + 1, y + 1, 1, 1);
+          px(x + 3, y + 2, 1, 1);
+          px(x + 2, y + 4, 1, 1);
+        } else if (p.seed % 3 === 1) {
+          // an apple
+          ctx.fillStyle = '#b3243c';
+          px(x, y + 1, 6, 4);
+          px(x + 1, y + 5, 4, 1);
+          ctx.fillStyle = '#ee4b5f';
+          px(x + 1, y + 1, 4, 3);
+          ctx.fillStyle = '#4f8a3a';
+          px(x + 3, y - 1, 2, 1);
+          ctx.fillStyle = '#5a3418';
+          px(x + 2, y, 1, 1);
+        } else {
+          // a sweet in a wrapper
+          ctx.fillStyle = '#f39ac0';
+          px(x + 2, y + 1, 4, 4);
+          ctx.fillStyle = '#ffd6e8';
+          px(x + 3, y + 2, 1, 1);
+          ctx.fillStyle = '#c9609a';
+          px(x, y + 2, 2, 2);
+          px(x + 6, y + 2, 2, 2);
+        }
+        ctx.globalAlpha = 1;
       } else if (p.kind === 'spark') {
         const x = Math.round(p.x);
         const y = Math.round(p.y - p.age * 12);
@@ -2555,8 +2847,8 @@ export class RoomEngine {
         px(x, y - 2, 1, 3);
         px(x - 2, y, 3, 1);
       } else {
-        const x = Math.round(p.x);
-        const y = Math.round(p.y - p.age * 28);
+        const x = Math.round(p.x + (p.vx ?? 0) * p.age * 0.6);
+        const y = Math.round(p.y - p.age * (p.vx === undefined ? 28 : 44));
         ctx.fillStyle = `rgba(232,72,96,${a})`;
         px(x, y, 2, 2);
         px(x + 6, y, 2, 2);
@@ -2591,12 +2883,16 @@ export class RoomEngine {
     const def = CATALOG[g.item.kind];
     const b = this.boxOf(g.item);
     if (!b) return;
-    if (def.layer === 'floor' || (def.layer === 'top' && ROWS.includes(g.item.y))) {
-      // the lines furniture can stand on
-      for (const row of ROWS) {
-        ctx.fillStyle = row === g.item.y ? (g.ok ? 'rgba(126,214,140,0.85)' : 'rgba(240,110,110,0.85)') : 'rgba(255,255,255,0.3)';
-        for (let x = 6; x < ROOM_W; x += 18) ctx.fillRect(x, row, 9, 3);
-      }
+    if (def.layer === 'floor' || (def.layer === 'top' && FLOOR_ROWS.includes(g.item.y))) {
+      // the squares of the floor, and in colour those the thing would stand on
+      const top = FLOOR_ROWS[0] - CELL_D;
+      const bottom = FLOOR_ROWS[FLOOR_ROWS.length - 1];
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      for (let y = top; y <= bottom; y += CELL_D) ctx.fillRect(0, y, ROOM_W, 1);
+      for (let x = 0; x <= ROOM_W; x += CELL) ctx.fillRect(x, top, 1, bottom - top);
+      ctx.fillStyle = g.ok ? 'rgba(126,214,140,0.55)' : 'rgba(240,110,110,0.55)';
+      const x0 = Math.floor(b.x / CELL) * CELL;
+      for (let x = x0; x < b.x + b.w; x += CELL) ctx.fillRect(x + 1, g.item.y - CELL_D + 1, CELL - 1, CELL_D - 1);
     }
     ctx.globalAlpha = g.ok ? 0.85 : 0.5;
     this.drawItem(ctx, g.item, b, false);
@@ -2613,6 +2909,15 @@ export class RoomEngine {
   }
 
   // ---------------------------------------------------------------- name tags
+
+  /**
+   * Small pictures to show over people's heads (webcams): network id → element; the own one is 'self'.
+   * The engine puts each on top of that person's name tag and takes it away when it is no longer in the list.
+   */
+  setFaces(faces: Record<string, HTMLElement>) {
+    for (const [id, el] of Object.entries(this.faces)) if (faces[id] !== el) el.remove();
+    this.faces = faces;
+  }
 
   private layoutBubbles() {
     const scale = this.view.clientWidth / ROOM_W;
@@ -2634,13 +2939,19 @@ export class RoomEngine {
       if (!el) {
         el = document.createElement('div');
         el.className = 'who' + (a === this.self ? ' who-self' : '');
+        el.dataset.id = a.id;
         el.innerHTML = '<div class="who-say"></div><div class="who-status"></div><div class="who-nick"></div>';
         this.overlay.appendChild(el);
         this.bubbles.set(a.id, el);
       }
-      const say = el.children[0] as HTMLDivElement;
-      const status = el.children[1] as HTMLDivElement;
-      const nick = el.children[2] as HTMLDivElement;
+      const face = this.faces[a.id];
+      if (face && face.parentElement !== el) {
+        face.classList.add('who-face');
+        el.prepend(face);
+      }
+      const say = el.querySelector('.who-say') as HTMLDivElement;
+      const status = el.querySelector('.who-status') as HTMLDivElement;
+      const nick = el.querySelector('.who-nick') as HTMLDivElement;
       const said = a.net.say && now - a.net.say.at < 6500 ? a.net.say : null;
       const note = a === this.self && this.note && now - this.note.at < 6500 ? this.note : null;
       const cur = note && (!said || note.at >= said.at) ? note : said;

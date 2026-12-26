@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { calendarLessons, classClub, configured, listClassmates, listCourses, listHomework, signIn, signOut, useGoogle, whyOf, type Classmate, type Course, type Fail, type Homework } from '../../google';
 import { useLang, useTr } from '../../i18n';
+import { CLUBS } from '../../net/social';
 import { MAX_CLUBS, useApp, useLive, type Club } from '../../state/store';
 import { Btn, Card, cx, Icon } from '../kit';
 
@@ -40,6 +41,7 @@ const L = {
     due: 'до',
     open: 'Відкрити в Classroom',
     classesTitle: 'Класи з Google Classroom',
+    classesPlain: 'Твої класи з Google Classroom і ті, хто в них навчається.',
     classesLead: 'Клуб класу показує, хто з однокласників зараз у Затишку. Усі, хто натисне цю кнопку у своєму Затишку, опиняться в одному клубі — посилання не потрібне.',
     classesBtn: 'Показати мої класи',
     classesNone: 'У цьому акаунті немає активних класів.',
@@ -49,7 +51,7 @@ const L = {
     clubFull: `Клубів може бути до ${MAX_CLUBS}. Вийди з якогось, щоб додати клуб класу.`,
     mates: 'Однокласники',
     matesNone: 'Список порожній.',
-    matesHidden: 'Школа не показує учням список класу — клуб класу працює і без нього.',
+    matesHidden: 'Школа не показує учням список класу.',
   },
   en: {
     title: 'Google for school',
@@ -84,6 +86,7 @@ const L = {
     due: 'due',
     open: 'Open in Classroom',
     classesTitle: 'Classes from Google Classroom',
+    classesPlain: 'Your Google Classroom classes and who is in them.',
     classesLead: 'A class club shows which classmates are in Zatyshok right now. Everyone who presses this button in their own Zatyshok lands in the same club — no link needed.',
     classesBtn: 'Show my classes',
     classesNone: 'This account has no active classes.',
@@ -93,7 +96,7 @@ const L = {
     clubFull: `There can be up to ${MAX_CLUBS} clubs. Leave one to add the class club.`,
     mates: 'Classmates',
     matesNone: 'The list is empty.',
-    matesHidden: 'The school does not show the class list to students — the class club works without it.',
+    matesHidden: 'The school does not show the class list to students.',
   },
 };
 
@@ -254,7 +257,7 @@ export function GoogleClassesCard() {
         <NotSetUp />
       ) : (
         <>
-          <p className="small">{t.classesLead}</p>
+          <p className="small">{CLUBS ? t.classesLead : t.classesPlain}</p>
           {!classes && (
             <Btn icon="users" block className="g-classes" disabled={busy} onClick={() => void load()}>
               {busy ? t.wait : t.classesBtn}
@@ -268,7 +271,7 @@ export function GoogleClassesCard() {
             return (
               <div className="g-class" key={course.id}>
                 <b>{course.name}</b> {course.section && <span className="small muted">· {course.section}</span>}
-                <div className="row" style={{ marginTop: 6 }}>
+                <div className="row" style={{ marginTop: 6, display: CLUBS ? undefined : 'none' }}>
                   {has ? (
                     <span className="small ok-text">{t.clubReady} ✓</span>
                   ) : (

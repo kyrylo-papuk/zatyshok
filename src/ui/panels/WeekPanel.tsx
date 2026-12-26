@@ -21,8 +21,8 @@ const L = {
     hm: (h: number, m: number) => (h ? `${h} год ${m} хв` : `${m} хв`),
     chart: 'Хвилини фокусу по днях',
     nobody: 'Без імені',
-    start: 'Почни з малого: 15 хвилин фокусу.',
-    streak: (n: number) => `Фокус ${n} ${n < 5 ? 'дні' : 'днів'} поспіль. Так тримати!`,
+    start: 'Можна почати з малого: 15 хвилин фокусу.',
+    streak: (n: number) => `Фокус ${n} ${n < 5 ? 'дні' : 'днів'} поспіль.`,
     some: (m: string) => `Цього тижня вже ${m} фокусу. Гарний початок!`,
     calmOnly: 'Ти знаходиш час і для спокою, а це теж важлива робота.',
     go: 'Перейти',
@@ -47,8 +47,8 @@ const L = {
     hm: (h: number, m: number) => (h ? `${h} h ${m} min` : `${m} min`),
     chart: 'Focus minutes per day',
     nobody: 'No name',
-    start: 'Start small: 15 minutes of focus.',
-    streak: (n: number) => `${n} days in a row with focus. Keep it up!`,
+    start: 'You can start small: 15 minutes of focus.',
+    streak: (n: number) => `${n} days in a row with focus.`,
     some: (m: string) => `${m} of focus this week already. A good start!`,
     calmOnly: 'You make time for calm too, and that is important work.',
     go: 'Go to',
@@ -140,7 +140,7 @@ export function WeekPanel() {
       <Card title={t.sleep} tone="cool">
         <p style={{ margin: '0 0 4px' }}>{t.nights(nights.length)}</p>
         {nights.length > 0 && (
-          <p style={{ margin: '0 0 6px' }}>{t.avg(avg.toFixed(1).replace('.', lang === 'uk' ? ',' : '.'), lo, profile.age === 'adult' ? 9 : hi)}</p>
+          <p style={{ margin: '0 0 6px' }}>{t.avg(avg.toFixed(1).replace('.', lang === 'uk' ? ',' : '.'), lo, hi)}</p>
         )}
         <span className="status-word">{status}</span>
       </Card>

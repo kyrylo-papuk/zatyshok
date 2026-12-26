@@ -52,7 +52,9 @@ const L = {
 export function FocusPanel() {
   const t = useTr(L);
   const timer = useApp((s) => s.timer);
-  const focusMin = useApp((s) => s.focusMin);
+  // the youngest group (11–13) has no 60-minute round; a saved 60 counts as 45 for them
+  const kid = useApp((s) => s.profile.age === 'kid');
+  const focusMin = useApp((s) => (kid ? Math.min(45, s.focusMin) : s.focusMin));
   const breakMin = useApp((s) => s.breakMin);
   const today = useApp((s) => s.stats[dayKey()]);
   const [, tick] = useState(0);
@@ -87,7 +89,7 @@ export function FocusPanel() {
           <span className="label">
             {t.focus}, {t.min}
           </span>
-          <Seg value={focusMin} onChange={(v) => useApp.getState().setDurations(v, breakMin)} options={[15, 25, 45, 60].map((v) => ({ value: v, label: v }))} />
+          <Seg value={focusMin} onChange={(v) => useApp.getState().setDurations(v, breakMin)} options={(kid ? [15, 25, 45] : [15, 25, 45, 60]).map((v) => ({ value: v, label: v }))} />
           <span className="label" style={{ marginTop: 10 }}>
             {t.break}, {t.min}
           </span>

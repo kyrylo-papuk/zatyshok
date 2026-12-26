@@ -10,7 +10,7 @@ export interface ViewDef {
   id: string;
   /** [Ukrainian, English] */
   name: [string, string];
-  /** Looks the same at any hour (no sunset, no darkening): space, a neon night, under water. */
+  /** Looks the same at any hour (no sunset, no darkening): space, a sunset, under water. */
   timeless?: boolean;
 }
 
@@ -27,12 +27,13 @@ export const VIEWS: ViewDef[] = [
   { id: 'desert', name: ['Пустеля', 'Desert'] },
   { id: 'dusk', name: ['Захід сонця', 'Sunset'], timeless: true },
   { id: 'space', name: ['Космос', 'Space'], timeless: true },
-  { id: 'cyberpunk', name: ['Неонове місто', 'Neon city'], timeless: true },
   { id: 'underwater', name: ['Під водою', 'Under water'], timeless: true },
 ];
 
 export const VIEW: Record<string, ViewDef> = Object.fromEntries(VIEWS.map((v) => [v.id, v]));
 export const DEFAULT_VIEW = 'city';
+/** The view a room shows: its own, or the usual one when it names a view that is no longer there. */
+export const viewOf = (id: string | undefined) => (id && VIEW[id] ? id : DEFAULT_VIEW);
 
 export type ViewPart = 'sky' | 'land' | 'night-sky' | 'night-land';
 export const viewParts = (id: string): ViewPart[] => ((PARTS as Record<string, string[]>)[id] ?? []) as ViewPart[];

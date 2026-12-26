@@ -1,0 +1,160 @@
+/* Care: tips, help, diary, settings, onboarding. */
+
+/* music: a track and its "don't play" switch */
+.track-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.track-play {
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 6px 8px;
+  font-size: 14px;
+  text-align: left;
+}
+.track-row.is-hidden .track-play {
+  opacity: 0.5;
+  cursor: default;
+}
+.track-row.is-hidden .track-title {
+  text-decoration: line-through;
+}
+.track-hide {
+  flex: none;
+  min-width: 92px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink2);
+  background: var(--paper, #fffaf0);
+  border: 2px solid var(--line, #d9c8a8);
+  cursor: pointer;
+}
+.track-hide[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--amber);
+  border-color: var(--ink);
+}
+.track-hide:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.track-hide:focus-visible {
+  outline: 3px solid var(--blue-d);
+  outline-offset: 1px;
+}
+
+/* help: on a computer a number is shown to dial on a phone, not a button that cannot ring */
+.tel-pc {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.tel-num {
+  font-family: var(--px);
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: nowrap;
+  user-select: all;
+}
+.tel-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink2);
+}
+.tel-note {
+  margin: 8px 0 0;
+  font-weight: 700;
+}
+.sos-btn.is-flat {
+  box-shadow: none;
+  border-style: dashed;
+  cursor: default;
+  user-select: all;
+}
+.sos-btn.is-flat:hover {
+  background: var(--rose);
+}
+.help-crisis {
+  scroll-margin-top: 8px;
+}
+
+/* calm: the safety note of a breathing exercise, and the key words of a step */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: #fff0d2;
+  border: 3px solid var(--amber-d);
+  border-left-width: 8px;
+}
+.callout .ico {
+  flex: none;
+  color: var(--amber-d);
+}
+.callout b {
+  font-family: var(--px);
+  font-size: 10px;
+  color: #8a4f1c;
+}
+.callout p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+strong.accent {
+  font-weight: 900;
+  color: #b3541a;
+  background: linear-gradient(transparent 62%, #ffd98a 62%);
+}
+
+/* diary: the warm card that appears when an entry is about not wanting to live */
+.diary-care {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  color: var(--ink);
+  background: #ffe9e4;
+  border: 3px solid var(--rose-d);
+}
+.diary-care > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+}
+.diary-care > b .ico {
+  color: var(--rose-d);
+}
+.diary-care p {
+  margin: 0;
+}
+
+/* the lesson chip in the top bar opens the schedule: a real button, so the keyboard reaches it */
+button.chip {
+  font-family: inherit;
+  cursor: pointer;
+}
+button.chip:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* the first screen: signing in with Google is an extra, set apart from the form */
+.welcome-google {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

@@ -16,6 +16,8 @@ const SERVICES: { id: string; name: string; test: (u: URL) => boolean }[] = [
   { id: 'jitsi', name: 'Jitsi', test: (u) => u.hostname === 'meet.jit.si' },
 ];
 export const VOICE_NAMES = SERVICES.map((s) => s.name);
+/** Voice is inside the app now (net/voice.ts); the link to an outside call is only in a build made with VITE_VOICE_LINK=1. */
+export const VOICE_LINK = import.meta.env.VITE_VOICE_LINK === '1';
 
 export interface VoiceLink {
   url: string;

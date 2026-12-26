@@ -6,7 +6,8 @@ import { Btn, Card, Panel } from '../kit';
 
 /**
  * Games to play together, opened by a tap on the arcade machine. The app does not run the games: each one
- * opens on its own site in a new tab; "to the chat" drops the link to the friends in the room.
+ * opens on its own site in a new tab; "to the chat" tells the friends in the room which game (the chat carries
+ * no links, so everyone opens it from their own arcade machine).
  */
 const GAMES = [
   { name: 'skribbl.io', url: 'https://skribbl.io/', uk: 'Малюй і вгадуй слова. Кімната за посиланням, без реєстрації.', en: 'Draw and guess words. A private room by link, no sign-up.' },
@@ -28,8 +29,8 @@ const L = {
     browser: 'У браузері, без встановлення',
     open: 'Відкрити',
     toChat: 'У чат',
-    sent: 'Посилання надіслано в чат',
-    invite: (name: string, url: string) => `Граймо разом у ${name}? ${url}`,
+    sent: 'Запрошення надіслано в чат',
+    invite: (name: string) => `Граймо разом у ${name}? Відкрий ігровий автомат 🕹️`,
     steam: 'Steam',
     steamLead: 'Тут видно, що нового вийшло і в що можна пограти компанією. Зважай на вікові позначки ігор.',
     safe: 'У чужих іграх теж діє просте правило: не називай незнайомим людям свою адресу, школу й номер телефону.',
@@ -40,8 +41,8 @@ const L = {
     browser: 'In the browser, nothing to install',
     open: 'Open',
     toChat: 'To the chat',
-    sent: 'The link went to the chat',
-    invite: (name: string, url: string) => `Shall we play ${name}? ${url}`,
+    sent: 'The invitation went to the chat',
+    invite: (name: string) => `Shall we play ${name}? Open the arcade machine 🕹️`,
     steam: 'Steam',
     steamLead: 'See what is new and what can be played together. Mind the age ratings of the games.',
     safe: 'One simple rule works in other games too: do not tell strangers your address, school or phone number.',
@@ -69,7 +70,7 @@ export function GamesPanel() {
                   small
                   icon="message"
                   onClick={() => {
-                    if (sendChat(t.invite(g.name, g.url)) === 'ok') useLive.getState().showToast(t.sent);
+                    if (sendChat(t.invite(g.name.replace(/\.\w+$/, ''))) === 'ok') useLive.getState().showToast(t.sent);
                   }}
                 >
                   {t.toChat}

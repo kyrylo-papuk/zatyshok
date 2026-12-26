@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { crisisWords } from '../../content/help';
 import { useLang, useTr } from '../../i18n';
 import { canLock, diaryText, dropEmpty, eraseDiary, flush, lock, MAX_TEXT, MOODS, removeEntry, rightPassword, saveEntry, setPassword, unlock, useDiary, type DiaryEntry } from '../../state/diary';
 import { useLive } from '../../state/store';
 import '../../styles/panels.css';
+import { EmojiPicker, insertAt } from '../EmojiPicker';
 import { Btn, Card, cx, Icon, Panel } from '../kit';
+import { openHelp, Tel } from './HelpPanel';
 
 const L = {
   uk: {
@@ -23,6 +26,12 @@ const L = {
     removeAsk: 'Видалити цей запис? Його не можна буде повернути.',
     help: 'Якщо на душі важко — у «Допомозі» є люди, з якими можна поговорити.',
     helpBtn: 'Допомога',
+    careTitle: 'Схоже, тобі зараз дуже важко',
+    careText: 'Добре, що ти про це пишеш. Ти важлива людина, і з цим не обовʼязково залишатися наодинці. Є люди, які вміють слухати й хочуть допомогти.',
+    careLine: 'Дитяча гаряча лінія — цілодобово й анонімно, дзвінки безкоштовні:',
+    careDanger: 'Якщо небезпека просто зараз:',
+    careBtn: 'Відкрити «Допомогу»',
+    carePrivate: 'Цю підказку бачиш тільки ти: вона зʼявилася на твоєму пристрої, і ніхто про неї не дізнається. Писати можна далі.',
     privacy: 'Приватність',
     privacyText: 'Щоденник зберігається тільки на цьому пристрої. Друзі й гості його не бачать, і він нікуди не надсилається.',
     noPass: 'Без пароля його може відкрити той, хто користується цим самим браузером.',
@@ -71,6 +80,12 @@ const L = {
     removeAsk: 'Delete this entry? It cannot be brought back.',
     help: 'If things feel heavy, “Help” lists people you can talk to.',
     helpBtn: 'Help',
+    careTitle: 'It sounds like things are very hard right now',
+    careText: 'It is good that you are writing about it. You matter, and you do not have to stay alone with this. There are people who know how to listen and want to help.',
+    careLine: 'The children’s helpline — 24/7 and anonymous, calls are free:',
+    careDanger: 'If you are in danger right now:',
+    careBtn: 'Open “Help”',
+    carePrivate: 'Only you see this note: it appeared on your device and nobody learns about it. You can go on writing.',
     privacy: 'Privacy',
     privacyText: 'The diary is kept on this device only. Friends and guests never see it, and it is not sent anywhere.',
     noPass: 'Without a password, someone who uses this same browser could open it.',
@@ -174,9 +189,16 @@ function Open() {
   const area = useRef<HTMLTextAreaElement>(null);
   const cur = entries.find((e) => e.id === openId);
   const text = cur?.text ?? '';
+  // once the heavy words were seen the card stays, so it does not blink away while the entry is edited
+  const [care, setCare] = useState(false);
+  const heavy = care || crisisWords(text);
+  useEffect(() => {
+    if (heavy && !care) setCare(true);
+  }, [heavy, care]);
   const show = (id: string) => {
     dropEmpty(id);
     setOpenId(id);
+    setCare(false);
     area.current?.focus();
     area.current?.scrollIntoView({ block: 'nearest' });
   };
@@ -214,6 +236,22 @@ function Open() {
             aria-label={t.write}
             onChange={(e) => setOpenId(saveEntry(openId, e.target.value, cur?.mood))}
           />
+          {heavy && (
+            <div className="diary-care" role="status">
+              <b>
+                <Icon name="heart" /> {t.careTitle}
+              </b>
+              <p>{t.careText}</p>
+              <p>{t.careLine}</p>
+              <Tel tel="tel:116111" text="116 111" />
+              <p>{t.careDanger}</p>
+              <Tel tel="tel:112" text="112" />
+              <Btn kind="primary" icon="heart" block className="diary-care-help" onClick={() => openHelp('crisis')}>
+                {t.careBtn}
+              </Btn>
+              <p className="small">{t.carePrivate}</p>
+            </div>
+          )}
           <div className="diary-moods" role="group" aria-label={t.mood}>
             {MOODS.map((m, i) => (
               <button type="button" key={m} className={cx('diary-mood', cur?.mood === m && 'on')} aria-label={t.moods[i]} title={t.moods[i]} aria-pressed={cur?.mood === m} onClick={() => setOpenId(saveEntry(openId, text, cur?.mood === m ? undefined : m))}>
@@ -221,7 +259,10 @@ function Open() {
               </button>
             ))}
           </div>
-          <span className="muted small diary-saved">{text.length > MAX_TEXT - 300 ? t.left(MAX_TEXT - text.length) : t.autosave}</span>
+          <div className="row nowrap">
+            <EmojiPicker className="diary-emoji" onPick={(e) => setOpenId(saveEntry(openId, insertAt(area.current, text, e).slice(0, MAX_TEXT), cur?.mood))} />
+            <span className="muted small diary-saved grow">{text.length > MAX_TEXT - 300 ? t.left(MAX_TEXT - text.length) : t.autosave}</span>
+          </div>
           {cur && (
             <div className="row">
               <Btn kind="primary" icon="plus" className="grow diary-new" onClick={() => show('')}>
@@ -264,7 +305,7 @@ function Open() {
         ))}
         <div className="row diary-help">
           <span className="muted small grow">{t.help}</span>
-          <Btn small icon="heart" onClick={() => useLive.getState().openPanel('help')}>
+          <Btn small icon="heart" onClick={() => openHelp()}>
             {t.helpBtn}
           </Btn>
         </div>

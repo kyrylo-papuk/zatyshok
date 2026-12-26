@@ -29,6 +29,10 @@ export interface StepsExercise {
 
 export type Exercise = BreathExercise | StepsExercise;
 
+/**
+ * In the steps, *a word between stars* is the one to lean on: the panel shows it in the accent colour.
+ * (CalmPanel.accent turns the stars into <strong class="accent">.)
+ */
 export const BREATH_NOTE: Bi = {
   uk: 'Якщо в тебе астма чи бувають панічні атаки, спершу порадься з лікарем. Якщо паморочиться голова — зупинись і дихай як зазвичай.',
   en: 'If you have asthma or panic attacks, talk to a doctor first. If you feel dizzy, stop and breathe as usual.',
@@ -41,8 +45,8 @@ export const EXERCISES: Exercise[] = [
     title: { uk: 'Повільний видих', en: 'Slow exhale' },
     blurb: { uk: 'Вдих на 3, видих на 5. Кілька хвилин тиші.', en: 'Breathe in for 3, out for 5. A few quiet minutes.' },
     intro: {
-      uk: 'Сядь зручно. Дихай спокійно й не напружуйся. Видих трохи довший за вдих.',
-      en: 'Sit comfortably. Breathe gently and do not strain. The out-breath is a little longer than the in-breath.',
+      uk: 'Сядь зручно. Дихай спокійно й не напружуйся. Видих трохи *довший* за вдих.',
+      en: 'Sit comfortably. Breathe gently and do not strain. The out-breath is a little *longer* than the in-breath.',
     },
     phases: [
       { word: { uk: 'Вдих', en: 'Breathe in' }, seconds: 3, move: 'grow' },
@@ -77,11 +81,11 @@ export const EXERCISES: Exercise[] = [
       en: 'Go step by step, no rush. You can name things in your head or out loud.',
     },
     steps: [
-      { uk: 'Назви 5 речей, які ти бачиш.', en: 'Name 5 things you can see.' },
-      { uk: 'Назви 4 речі, яких можна торкнутися.', en: 'Name 4 things you can touch.' },
-      { uk: 'Назви 3 звуки, які ти чуєш.', en: 'Name 3 sounds you can hear.' },
-      { uk: 'Назви 2 запахи, які ти відчуваєш.', en: 'Name 2 things you can smell.' },
-      { uk: 'Назви 1 смак або 1 хорошу річ про себе.', en: 'Name 1 taste, or 1 good thing about yourself.' },
+      { uk: 'Назви *5 речей*, які ти *бачиш*.', en: 'Name *5 things* you can *see*.' },
+      { uk: 'Назви *4 речі*, яких можна *торкнутися*.', en: 'Name *4 things* you can *touch*.' },
+      { uk: 'Назви *3 звуки*, які ти *чуєш*.', en: 'Name *3 sounds* you can *hear*.' },
+      { uk: 'Назви *2 запахи*, які ти відчуваєш.', en: 'Name *2 things* you can *smell*.' },
+      { uk: 'Назви *1 смак* або *1 хорошу річ* про себе.', en: 'Name *1 taste*, or *1 good thing* about yourself.' },
     ],
   },
   {
@@ -94,11 +98,11 @@ export const EXERCISES: Exercise[] = [
       en: 'We will take one small step at a time. Move at a pace that feels good to you.',
     },
     steps: [
-      { uk: 'Притисни стопи до підлоги й відчуй, як вона тебе тримає.', en: 'Press your feet into the floor and notice how it holds you.' },
-      { uk: 'Повільно притисни долоні одна до одної на кілька секунд, а потім відпусти.', en: 'Slowly press your palms together for a few seconds, then let go.' },
-      { uk: 'Потягнись руками вгору, наскільки зручно.', en: 'Stretch your arms up, as far as feels comfortable.' },
-      { uk: 'Озирнись навколо й скажи собі, де ти і який сьогодні день.', en: 'Look around and tell yourself where you are and what day it is.' },
-      { uk: 'Зроби один повільніший видих.', en: 'Take one slower breath out.' },
+      { uk: 'Притисни *стопи до підлоги* й відчуй, як вона тебе тримає.', en: 'Press your *feet into the floor* and notice how it holds you.' },
+      { uk: '*Повільно* притисни долоні одна до одної на кілька секунд, а потім *відпусти*.', en: '*Slowly* press your palms together for a few seconds, then *let go*.' },
+      { uk: '*Потягнись* руками вгору, наскільки зручно.', en: '*Stretch* your arms up, as far as feels comfortable.' },
+      { uk: '*Озирнись* навколо й скажи собі, *де ти* і який сьогодні день.', en: '*Look around* and tell yourself *where you are* and what day it is.' },
+      { uk: 'Зроби один *повільніший* видих.', en: 'Take one *slower* breath out.' },
     ],
   },
   {
@@ -111,11 +115,11 @@ export const EXERCISES: Exercise[] = [
       en: 'Pick any object nearby: a mug, a pencil, a leaf. Look at it as if you are seeing it for the first time.',
     },
     steps: [
-      { uk: 'Який у нього колір? Скільки відтінків ти можеш помітити?', en: 'What colour is it? How many shades can you notice?' },
-      { uk: 'Яка в нього форма? Де лінії рівні, а де округлі?', en: 'What shape is it? Where are the lines straight and where are they round?' },
-      { uk: 'Де на ньому світло, а де тінь?', en: 'Where is the light on it, and where is the shadow?' },
-      { uk: 'Якщо можна, торкнись: яка поверхня, яка вага, тепла чи прохолодна?', en: 'If you can, touch it: what is the surface like, how heavy is it, warm or cool?' },
-      { uk: 'Коли думки відлітають, це нормально. Просто мʼяко повертайся до предмета.', en: 'When your thoughts wander, that is okay. Just gently come back to the object.' },
+      { uk: 'Який у нього *колір*? Скільки відтінків ти можеш помітити?', en: 'What *colour* is it? How many shades can you notice?' },
+      { uk: 'Яка в нього *форма*? Де лінії рівні, а де округлі?', en: 'What *shape* is it? Where are the lines straight and where are they round?' },
+      { uk: 'Де на ньому *світло*, а де *тінь*?', en: 'Where is the *light* on it, and where is the *shadow*?' },
+      { uk: 'Якщо можна, *торкнись*: яка поверхня, яка вага, тепла чи прохолодна?', en: 'If you can, *touch* it: what is the surface like, how heavy is it, warm or cool?' },
+      { uk: 'Коли думки відлітають, *це нормально*. Просто *мʼяко* повертайся до предмета.', en: 'When your thoughts wander, *that is okay*. Just *gently* come back to the object.' },
     ],
   },
 ];

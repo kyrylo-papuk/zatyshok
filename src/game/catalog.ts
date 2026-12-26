@@ -8,8 +8,13 @@ export const ROOM_W = 960;
 export const ROOM_H = 480;
 /** Where the wall meets the floor. */
 export const FLOOR_Y = 318;
-/** Lines furniture stands on, from the wall towards the viewer. */
+/** Lines furniture stands on in the ready-made rooms, from the wall towards the viewer. */
 export const ROWS = [327, 366, 405, 444];
+/** While arranging, the floor is a grid of squares: this wide (room units)… */
+export const CELL = 12;
+/** …and this deep. A thing can be put on any of these lines (each third one is one of ROWS). */
+export const CELL_D = 13;
+export const FLOOR_ROWS = Array.from({ length: 12 }, (_, i) => ROWS[0] + i * CELL_D);
 /** Where feet may stand. */
 export const WALK = { x0: 22, x1: 938, y0: 338, y1: 472 };
 /** The window opening. Small things can stand on its sill. */
@@ -17,7 +22,7 @@ export const WIN = { x: 216, y: 42, w: 528, h: 210 };
 export const SILL = { x0: WIN.x - 12, x1: WIN.x + WIN.w + 12, y: WIN.y + WIN.h };
 
 // ------------------------------------------------------------------ furniture
-export type Group = 'beds' | 'desks' | 'seats' | 'storage' | 'lights' | 'tech' | 'kitchen' | 'plants' | 'wall' | 'rugs';
+export type Group = 'beds' | 'desks' | 'seats' | 'storage' | 'lights' | 'tech' | 'hobby' | 'kitchen' | 'plants' | 'wall' | 'rugs';
 
 /** Where somebody sits. Numbers are art pixels measured on the sprite, from its left edge. */
 export interface SeatSpec {
@@ -38,6 +43,9 @@ export type BedSpec =
    * body, so it bulges.
    */
   | { face: 'side'; x: number; rest: number; blanket: [number, number, number, number] };
+
+/** How a rug is woven (see rugCanvas in shell.ts); none is a plain one with a border. */
+export type RugPattern = 'stripes' | 'check' | 'kilim' | 'rings' | 'shag';
 
 export interface ItemDef {
   kind: string;
@@ -67,7 +75,7 @@ export interface ItemDef {
   /** A wall thing that reaches down to the floor (a door). */
   toFloor?: boolean;
   /** Drawn by code instead of a sprite: size in room units. */
-  rug?: { w: number; h: number; shape: 'oval' | 'rect' };
+  rug?: { w: number; h: number; shape: 'oval' | 'rect'; pattern?: RugPattern };
   /** A string of small lights, drawn by code: width in room units, warm white or coloured bulbs. */
   garland?: { w: number; colors: boolean };
 }
@@ -82,6 +90,7 @@ export const GROUPS: { id: Group; name: [string, string] }[] = [
   { id: 'storage', name: ['Шафи', 'Storage'] },
   { id: 'lights', name: ['Світло', 'Lights'] },
   { id: 'tech', name: ['Дрібниці', 'Bits & tech'] },
+  { id: 'hobby', name: ['Хобі', 'Hobbies'] },
   { id: 'kitchen', name: ['Кухня', 'Kitchen'] },
   { id: 'plants', name: ['Рослини', 'Plants'] },
   { id: 'wall', name: ['На стіну', 'Wall'] },
@@ -106,6 +115,7 @@ table('desk_drawers', 'Стіл із шухлядами', 'Desk with drawers');
 table('desk_simple', 'Письмовий стіл', 'Writing desk');
 table('desk_small', 'Маленький стіл', 'Small desk');
 table('table_long', 'Довгий стіл', 'Long table');
+table('desk_wide', 'Широкий стіл на три монітори', 'Wide desk for three monitors');
 table('table_dining', 'Обідній стіл', 'Dining table');
 table('table_round', 'Круглий столик', 'Round table');
 table('table_bistro', 'Високий столик', 'Bistro table');
@@ -123,6 +133,7 @@ seat('chair_office', 'Офісне крісло', 'Office chair', 'left', [7], 1
 seat('chair_office_b', 'Крісло на колесах', 'Swivel chair', 'left', [8], 1);
 seat('chair_office_front', 'Офісне крісло (спереду)', 'Office chair (front)', 'front', [8], 2);
 seat('chair_boss', 'Геймерське крісло', 'Gaming chair', 'front', [10], 2);
+seat('chair_round', 'Крісло з круглою спинкою', 'Round-back chair', 'front', [9], 2);
 seat('chair_wood_side', 'Стілець (збоку)', 'Chair (side)', 'left', [7], 1);
 seat('chair_soft_side', 'М’який стілець (збоку)', 'Padded chair (side)', 'left', [8], 1);
 seat('chair_wood_front', 'Стілець', 'Chair', 'front', [9.5], 2);
@@ -226,6 +237,28 @@ add('tech', 'floor', 'bike', 'Велотренажер', 'Exercise bike');
 add('tech', 'floor', 'treadmill', 'Бігова доріжка', 'Treadmill');
 add('tech', 'ceil', 'fan_ceiling', 'Стельовий вентилятор', 'Ceiling fan');
 
+// hobbies: a gamer's corner, a little laboratory, music
+add('hobby', 'top', 'monitor_small', 'Малий монітор', 'Small monitor', { screen: [2, 2, 15, 9] });
+add('hobby', 'top', 'monitor_mid', 'Середній монітор', 'Medium monitor', { screen: [2, 2, 16, 11] });
+add('hobby', 'top', 'monitor_wide', 'Широкий монітор', 'Wide monitor', { screen: [2, 2, 21, 11] });
+add('hobby', 'top', 'tv_wall', 'Великий телевізор', 'Big TV', { screen: [3, 3, 35, 20], floorOk: true });
+add('hobby', 'top', 'tv_old', 'Телевізор з антеною', 'TV with an aerial', { screen: [3, 10, 12, 8] });
+add('hobby', 'top', 'pc_gamer', 'Ігровий ПК з підсвіткою', 'Gaming PC with lights', { onOff: true, floorOk: true });
+add('hobby', 'top', 'pc_mini', 'Малий системний блок', 'Small PC', { floorOk: true });
+add('hobby', 'top', 'server', 'Сервер', 'Server', { floorOk: true });
+add('hobby', 'top', 'router', 'Роутер', 'Router');
+add('hobby', 'top', 'gamepad', 'Геймпад', 'Gamepad');
+add('hobby', 'top', 'headphones', 'Навушники', 'Headphones');
+add('hobby', 'top', 'fan_box', 'Вентилятор-куб', 'Box fan', { floorOk: true });
+add('hobby', 'top', 'microscope', 'Мікроскоп', 'Microscope');
+add('hobby', 'top', 'flask_cone', 'Колба', 'Flask');
+add('hobby', 'top', 'flask_round', 'Кругла колба', 'Round flask');
+add('hobby', 'top', 'tubes', 'Пробірки', 'Test tubes');
+add('hobby', 'top', 'globe', 'Глобус', 'Globe');
+add('hobby', 'floor', 'cabinet_lab', 'Шафка з колбами', 'Cabinet with flasks', { top: true });
+add('hobby', 'floor', 'guitar', 'Гітара', 'Guitar');
+add('hobby', 'floor', 'keyboard', 'Синтезатор', 'Keyboard');
+
 // kitchen and café
 add('kitchen', 'floor', 'counter', 'Барна стійка', 'Counter', { top: true });
 add('kitchen', 'floor', 'fridge', 'Холодильник', 'Fridge');
@@ -297,12 +330,20 @@ add('wall', 'wall', 'door_glass', 'Двері зі склом', 'Glass door', { 
 add('wall', 'wall', 'door_windows', 'Двері з віконцями', 'Door with windows', { toFloor: true });
 
 // rugs (flat shapes painted by the game in the fabric colours)
-const rug = (kind: string, uk: string, en: string, w: number, h: number, shape: 'oval' | 'rect') => add('rugs', 'rug', kind, uk, en, { views: [], rug: { w, h, shape } });
+const rug = (kind: string, uk: string, en: string, w: number, h: number, shape: 'oval' | 'rect', pattern?: RugPattern) => add('rugs', 'rug', kind, uk, en, { views: [], rug: { w, h, shape, pattern } });
 rug('rug_oval_l', 'Великий овальний килим', 'Big oval rug', 336, 69, 'oval');
 rug('rug_oval_s', 'Овальний килимок', 'Oval rug', 186, 45, 'oval');
 rug('rug_rect_l', 'Великий килим', 'Big rug', 300, 63, 'rect');
 rug('rug_rect_s', 'Килимок', 'Small rug', 150, 42, 'rect');
 rug('rug_runner', 'Доріжка', 'Runner', 420, 33, 'rect');
+rug('rug_kilim', 'Килим з ромбами', 'Rug with diamonds', 330, 66, 'rect', 'kilim');
+rug('rug_kilim_s', 'Килимок з ромбами', 'Small rug with diamonds', 180, 45, 'rect', 'kilim');
+rug('rug_stripe', 'Смугастий килим', 'Striped rug', 300, 63, 'rect', 'stripes');
+rug('rug_stripe_runner', 'Смугаста доріжка', 'Striped runner', 420, 33, 'rect', 'stripes');
+rug('rug_check', 'Килим у клітинку', 'Checked rug', 240, 60, 'rect', 'check');
+rug('rug_rings', 'Круглий килим', 'Round rug', 204, 60, 'oval', 'rings');
+rug('rug_rings_s', 'Круглий килимок', 'Small round rug', 132, 45, 'oval', 'rings');
+rug('rug_shag', 'Пухнастий килим', 'Fluffy rug', 234, 57, 'oval', 'shag');
 
 export const CATALOG: Record<string, ItemDef> = Object.fromEntries(defs.map((d) => [d.kind, d]));
 export const CATALOG_LIST: ItemDef[] = defs;
@@ -485,7 +526,7 @@ export function defaultRoom(pets: Pet[] = [{ id: 'cat-1', fur: 'orange', name: '
       it('plant_tree', 293, back),
       it('plant_fern', 270, third),
       // sofa and tea table on a rug
-      it('rug_oval_l', 22, 152, { fabric: 'lavender' }),
+      it('rug_kilim', 24, 152, { fabric: 'lavender' }),
       it('sofa_three', 8, front, { fabric: 'sage' }),
       it('table_coffee', 68, front),
       it('flower_roses', 73, on('table_coffee', front)),

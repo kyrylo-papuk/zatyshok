@@ -7,10 +7,10 @@ import { DEFAULT_VIEW, VIEWS } from '../game/views';
 import { WEATHERS } from '../game/weather';
 import { PLACE_IDS, type AvatarNet, type Fur, type Pet, type Place, type PlacedItem, type RoomState, type Weather } from '../game/types';
 import { getLang } from '../i18n';
-import { forgetFiles, useApp, useLive, type ChatMsg } from '../state/store';
+import { useApp, useLive, type ChatMsg } from '../state/store';
 import { voiceLink } from './links';
-import { socialStatus } from './social';
-import { chatText, cleanFileMeta, cleanText, forBubble, isPicture, MAX_FILE, RateLimit, type FileMeta } from './safety';
+import { CLUBS, socialStatus } from './social';
+import { cleanText, forBubble, MAX_CHAT, RateLimit } from './safety';
 import { createLocalSession, type CloseReason, type Session, type SessionEvents } from './session';
 import { createTrysteroSession, MAX_PEOPLE } from './trystero';
 import { forgetDisco, heardDisco } from './disco';
@@ -25,12 +25,9 @@ const TXT = {
   uk: {
     joined: (n: string) => `${n} заходить у кімнату`,
     left: (n: string) => `${n} виходить`,
-    hidden: 'У тебе ввімкнено безпечний чат: посилання, нікнейми з @ та номери телефонів ховаються.',
+    hidden: 'Посилання, нікнейми з @ та номери телефонів у чаті ховаються — так безпечніше.',
+    hidBad: 'Грубі слова в чаті ховаються. Будьмо добрими одне до одного 🙂',
     slow: 'Трохи повільніше 🙂',
-    fileBig: 'Файл завеликий: у чат проходять файли до 10 МБ.',
-    fileSlow: 'Забагато файлів поспіль. Зачекай трохи 🙂',
-    fileAlone: 'У кімнаті поки нікого немає — файл нема кому отримати.',
-    fileFailed: (n: string) => `Не вдалося надіслати «${n}».`,
     kicked: 'Господар кімнати завершив твій візит.',
     full: `У кімнаті вже немає місця (до ${MAX_PEOPLE} людей).`,
     hostLeft: 'Господар вийшов, тож кімната зачинилась.',
@@ -43,12 +40,9 @@ const TXT = {
   en: {
     joined: (n: string) => `${n} comes in`,
     left: (n: string) => `${n} leaves`,
-    hidden: 'Your safe chat is on: links, @nicknames and phone numbers are hidden.',
+    hidden: 'Links, @nicknames and phone numbers are hidden in the chat — it is safer that way.',
+    hidBad: 'Rude words are hidden in the chat. Let us be kind to each other 🙂',
     slow: 'A little slower 🙂',
-    fileBig: 'The file is too big: the chat takes files up to 10 MB.',
-    fileSlow: 'Too many files in a row. Wait a little 🙂',
-    fileAlone: 'Nobody else is in the room yet — there is no one to get the file.',
-    fileFailed: (n: string) => `Could not send “${n}”.`,
     kicked: 'The room owner ended your visit.',
     full: `The room is full (up to ${MAX_PEOPLE} people).`,
     hostLeft: 'The owner left, so the room is closed.',
@@ -120,13 +114,27 @@ const sendLimit = new RateLimit(4, 5000);
 const reactLimit = new RateLimit(6, 5000);
 /** Quick reactions: one tap shows the emoji over the avatar for everybody in the room. Nothing goes into the chat. */
 export const REACTIONS = ['👋', '💛', '😂', '👍', '🎉', '🔥', '☕'];
-const fileRecvLimits = new Map<string, RateLimit>();
-const fileSendLimit = new RateLimit(4, 30_000);
-/** Files on their way in: who + name + size → the chat message that shows the progress. */
-const incoming = new Map<string, string>();
-const fileKey = (from: string, m: FileMeta) => `${from}|${m.name}|${m.size}`;
-/** Is the safe chat on (links, phone numbers and swear words hidden on this device)? */
-const safe = () => useApp.getState().chatSafe;
+/** Stop (or start again) getting what one person in the room writes and says. Kept on this device. */
+export function setMuted(id: string, on: boolean) {
+  const live = useLive.getState();
+  const muted = { ...live.muted };
+  if (on) muted[id] = true;
+  else delete muted[id];
+  const p = live.peers[id];
+  useLive.setState({ muted, ...(on && p?.say ? { peers: { ...live.peers, [id]: { ...p, say: undefined } } } : {}) });
+  try {
+    localStorage.setItem(MUTED_KEY, JSON.stringify(Object.keys(muted).slice(-100)));
+  } catch {
+    /* private mode: the choice lasts until the page is closed */
+  }
+}
+const MUTED_KEY = 'zatyshok:muted' + (new URLSearchParams(location.search).get('profile') ?? '');
+try {
+  const ids: unknown = JSON.parse(localStorage.getItem(MUTED_KEY) ?? '[]');
+  if (Array.isArray(ids)) useLive.setState({ muted: Object.fromEntries(ids.filter((x) => typeof x === 'string').map((x) => [x, true as const])) });
+} catch {
+  /* nobody is muted */
+}
 
 /** The meeting place one is in now (as the one who opened it, or as a guest there); null in a room. */
 const placeNow = (): Place | null => {
@@ -171,9 +179,6 @@ export function setVoice(raw: string): boolean {
 
 function start(role: 'host' | 'guest', code: string) {
   recvLimits.clear();
-  fileRecvLimits.clear();
-  incoming.clear();
-  forgetFiles(useLive.getState().chat);
   forgetTv();
   forgetDisco();
   useLive.setState({ net: { status: 'connecting', role, code: role === 'guest' ? code : '' }, peers: {}, hostId: null, guestRoom: null, chat: [], unread: 0 });
@@ -202,8 +207,8 @@ function start(role: 'host' | 'guest', code: string) {
       const came = p ? (n: string) => `${n} ${getLang() === 'uk' ? 'заходить' : 'comes'} ${placeText(p).to} ${placeText(p).emoji}` : t().joined;
       for (const id of Object.keys(peers)) if (!before[id]) live.pushChat(sys(came(peers[id].nick)));
       for (const id of Object.keys(before)) if (!peers[id]) live.pushChat(sys(t().left(before[id].nick)));
-      // with the safe chat on, the bubbles over other people's heads are cleaned as well
-      if (safe()) for (const p of Object.values(peers)) if (p.say) p.say = { ...p.say, t: cleanText(p.say.t).text };
+      // someone this person chose not to hear says nothing over their head either (the words themselves were cleaned on arrival)
+      for (const id of Object.keys(live.muted)) if (peers[id]?.say) peers[id] = { ...peers[id], say: undefined };
       useLive.setState({ peers, hostId });
       greet();
     },
@@ -223,55 +228,22 @@ function start(role: 'host' | 'guest', code: string) {
       if (!mine()) return;
       let rl = recvLimits.get(from);
       if (!rl) recvLimits.set(from, (rl = new RateLimit(6, 5000)));
-      if (!rl.ok()) return;
-      const c = chatText(raw, safe());
+      if (!rl.ok() || useLive.getState().muted[from]) return;
+      const c = cleanText(raw, MAX_CHAT);
       if (!c.text) return;
       const nick = useLive.getState().peers[from]?.nick ?? '…';
       useLive.getState().pushChat({ id: uid(), from, nick, text: c.text, at: Date.now() });
     },
-    fileProgress(from, raw, progress) {
-      if (!mine()) return;
-      const meta = cleanFileMeta(raw);
-      const live = useLive.getState();
-      if (!meta || !live.peers[from]) return;
-      const key = fileKey(from, meta);
-      let id = incoming.get(key);
-      if (!id) {
-        if (!fileAllowed(from)) return;
-        incoming.set(key, (id = uid()));
-        live.pushChat({ id, from, nick: live.peers[from].nick, text: '', at: Date.now(), file: { ...meta, picture: isPicture(meta.type), progress: 0 } });
-      }
-      live.patchFile(id, { progress: Math.max(0, Math.min(0.99, progress)) });
-    },
-    file(from, data, raw) {
-      if (!mine()) return;
-      const meta = cleanFileMeta(raw);
-      const live = useLive.getState();
-      if (!meta || !live.peers[from]) return;
-      const key = fileKey(from, meta);
-      const id = incoming.get(key);
-      incoming.delete(key);
-      const shown = !!id && live.chat.some((m) => m.id === id);
-      const bytes = data instanceof ArrayBuffer || data instanceof Blob || ArrayBuffer.isView(data) ? (data as BlobPart) : null;
-      // what the sender calls a picture is shown as one; everything else can only be saved
-      const picture = isPicture(meta.type);
-      const blob = bytes ? new Blob([bytes], { type: picture ? meta.type : 'application/octet-stream' }) : null;
-      if (!blob || !blob.size || blob.size > MAX_FILE) {
-        if (shown) live.patchFile(id, { progress: undefined, failed: true });
-        return;
-      }
-      const file = { ...meta, size: blob.size, picture, url: URL.createObjectURL(blob), progress: undefined };
-      if (shown) live.patchFile(id, file);
-      else if (fileAllowed(from)) live.pushChat({ id: uid(), from, nick: live.peers[from].nick, text: '', at: Date.now(), file });
-      else URL.revokeObjectURL(file.url);
-    },
+    // the chat takes no files: whatever somebody's browser sends anyway is dropped
+    fileProgress() {},
+    file() {},
     extra(kind, from, data) {
       if (!mine()) return;
       if (kind === 'fx') heardDisco(from, data);
       else heardExtra(kind, from, data);
     },
-    stream(from, stream) {
-      if (mine()) heardStream(from, stream);
+    stream(from, stream, kind) {
+      if (mine()) heardStream(from, stream, kind);
     },
     peerFailed() {
       if (mine()) useLive.getState().showToast(t().peerFailed);
@@ -288,19 +260,9 @@ function start(role: 'host' | 'guest', code: string) {
   if (net.self) session.setSelf(net.self);
 }
 
-/** One person may send a few files in a row, then has to wait. */
-function fileAllowed(from: string): boolean {
-  let rl = fileRecvLimits.get(from);
-  if (!rl) fileRecvLimits.set(from, (rl = new RateLimit(4, 30_000)));
-  return rl.ok();
-}
-
 function finish(reason: CloseReason | null) {
   const wasGuest = useLive.getState().net.role === 'guest';
   const wasPlace = placeNow();
-  // the files of the chat lived in this tab's memory: they go with the room
-  forgetFiles(useLive.getState().chat);
-  incoming.clear();
   forgetTv();
   forgetDisco();
   // a closed room is no longer offered to any club; whoever was in the café goes home
@@ -334,14 +296,18 @@ export function goPlace(p: Place) {
 }
 export const goCafe = () => goPlace('cafe');
 
-/** Back home from a place: the guests follow into the own room if it was open before, else everyone leaves. */
+/**
+ * Back home from a place. Whoever is there comes along into the own room, which stays open for them; a place
+ * that was opened only for this and has nobody in it simply closes.
+ */
 export function leavePlace() {
   const live = useLive.getState();
   if (!live.place) return;
-  if (placeOwn) {
+  if (placeOwn && !Object.keys(live.peers).length) {
     leaveRoom();
     return;
   }
+  placeOwn = false;
   if (live.tv?.v) tvSet({ v: '' });
   delete fresh[live.place];
   useLive.setState({ place: null });
@@ -406,7 +372,7 @@ export function inviteLink(code: string): string {
 }
 
 export function sendChat(raw: string): 'ok' | 'empty' | 'slow' {
-  const c = chatText(raw, safe());
+  const c = cleanText(raw, MAX_CHAT);
   if (!c.text) return 'empty';
   if (!sendLimit.ok()) {
     useLive.getState().showToast(t().slow);
@@ -417,6 +383,7 @@ export function sendChat(raw: string): 'ok' | 'empty' | 'slow' {
   const live = useLive.getState();
   live.pushChat({ id: uid(), from: 'me', nick: useApp.getState().profile.nick, text: c.text, at: Date.now(), self: true });
   if (c.hidPrivate) live.pushChat(sys(t().hidden));
+  if (c.hidBad) live.pushChat(sys(t().hidBad));
   return 'ok';
 }
 
@@ -425,43 +392,6 @@ export function react(emoji: string): boolean {
   if (!REACTIONS.includes(emoji) || !reactLimit.ok()) return false;
   game.engine?.say(emoji);
   return true;
-}
-
-/**
- * Send a file to everybody in the room. It goes straight from this browser to theirs and is kept nowhere:
- * when the room is left, it is gone from the chat.
- */
-export function sendFile(file: File): 'ok' | 'big' | 'empty' | 'slow' | 'alone' | 'off' {
-  const session = net.session;
-  const live = useLive.getState();
-  if (!session || live.net.status !== 'open') return 'off';
-  if (file.size > MAX_FILE) {
-    live.showToast(t().fileBig);
-    return 'big';
-  }
-  const meta = cleanFileMeta({ name: file.name, type: file.type, size: file.size });
-  if (!meta) return 'empty';
-  if (!Object.keys(live.peers).length) {
-    live.showToast(t().fileAlone);
-    return 'alone';
-  }
-  if (!fileSendLimit.ok()) {
-    live.showToast(t().fileSlow);
-    return 'slow';
-  }
-  const id = uid();
-  const patch = (p: Parameters<typeof live.patchFile>[1]) => useLive.getState().patchFile(id, p);
-  live.pushChat({ id, from: 'me', nick: useApp.getState().profile.nick, text: '', at: Date.now(), self: true, file: { ...meta, picture: isPicture(meta.type), url: URL.createObjectURL(file), progress: 0 } });
-  game.engine?.say(forBubble('📎 ' + meta.name));
-  file
-    .arrayBuffer()
-    .then((data) => session.sendFile(data, meta, (p) => patch({ progress: Math.max(0, Math.min(0.99, p)) })))
-    .then(() => patch({ progress: undefined }))
-    .catch(() => {
-      patch({ progress: undefined, failed: true });
-      useLive.getState().showToast(t().fileFailed(meta.name));
-    });
-  return 'ok';
 }
 
 /** The room engine reports every change of the own avatar here. */
@@ -505,4 +435,4 @@ export function resetPlace(p: Place) {
 export const resetCafe = () => resetPlace('cafe');
 
 // handles for automated browser tests (tools/*.mjs): the café and the ready-made rooms
-(window as unknown as { __places: object }).__places = { goCafe, leaveCafe, goPlace, leavePlace, placeLayout, cafeLayout, resetCafe, setVoice, sendFile, presetRoom, presets: PRESETS.map((p) => p.id), kinds: Object.keys(CATALOG) };
+(window as unknown as { __places: object }).__places = { goCafe, leaveCafe, goPlace, leavePlace, placeLayout, cafeLayout, resetCafe, setVoice, net, clean: cleanText, clubs: CLUBS, presetRoom, presets: PRESETS.map((p) => p.id), kinds: Object.keys(CATALOG) };

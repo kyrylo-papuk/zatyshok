@@ -3,7 +3,8 @@ import { pick, useLang, useTr } from '../../i18n';
 import { PLACES, type PlaceText } from '../../game/places';
 import type { Place } from '../../game/types';
 import { goPlace, inviteLink, kick, leavePlace, leaveRoom, newInvite, openRoom, setVoice, visit } from '../../net';
-import { isDiscordHook, postToDiscord, voiceLink, VOICE_NAMES } from '../../net/links';
+import { isDiscordHook, postToDiscord, VOICE_LINK, voiceLink, VOICE_NAMES } from '../../net/links';
+import { CLUBS } from '../../net/social';
 import { MAX_PEOPLE } from '../../net/trystero';
 import { configured as googleReady, createMeet } from '../../google';
 import { INTEREST } from '../../social/interests';
@@ -24,6 +25,9 @@ const L = {
     placeHere: (p: PlaceText) => `Ти ${p.at} ${p.emoji}`,
     placeHostNote: (p: PlaceText) => `Друзі бачать, що ти ${p.at}, і можуть приєднатися. Ще можна надіслати їм посилання.`,
     cafeHome: 'Додому',
+    homeHint: 'Друзі, які зараз тут, перейдуть до твоєї кімнати разом із тобою.',
+    closePlace: (p: PlaceText) => `Зачинити ${p.name.toLowerCase()}`,
+    closeHint: 'Коли зачиняєш, усі гості повертаються до себе додому.',
     placeArrange: (p: PlaceText) => `Облаштувати ${p.name.toLowerCase()}`,
     placeGuestRule: (p: PlaceText) => `Меблі тут переставляє тільки той, хто відкрив ${p.name.toLowerCase()}.`,
     extras: 'Голос і Discord',
@@ -52,7 +56,7 @@ const L = {
     placeNobody: (p: PlaceText) => `Зараз нікого з друзів ${p.at} немає. Відчини його — друзі побачать це й зможуть прийти.`,
     cafeJoin: 'Приєднатися',
     cafeThere: 'ти тут',
-    placeSafe: (p: PlaceText) => `${p.name} бачать тільки твої друзі, клуби, які ти покличеш, і ті, кому ти надішлеш посилання, — так само, як твою кімнату.`,
+    placeSafe: (p: PlaceText) => `${p.name} бачать тільки твої друзі й ті, кому ти надішлеш посилання, — так само, як твою кімнату.`,
     placeLink: (p: PlaceText) => `Запрошення ${p.to}`,
     placeWho: (p: PlaceText, n: number) => `Зараз ${p.at}: ${n} з ${MAX_PEOPLE}`,
     lead: 'Поклич друзів у свою кімнату, щоб повчитися чи відпочити разом. Усі бачать персонажів одне одного й можуть писати в чат.',
@@ -79,11 +83,11 @@ const L = {
     leave: 'Піти додому',
     visiting: 'Ти в гостях',
     safe: [
-      'Зайти можуть тільки друзі, ті, хто має посилання, і клуби, які господар сам покликав, — загального списку кімнат немає.',
-      'У чаті можна писати що завгодно й надсилати файли. Файл відкривай, тільки якщо знаєш, що це і від кого.',
-      'Хочеш, щоб посилання, телефони й лайка ховалися? Увімкни «Безпечний чат» у налаштуваннях.',
-      'Листування й файли ніде не зберігаються й зникають, щойно кімнату зачинено.',
-      'Якщо хтось поводиться погано — попроси його вийти й розкажи дорослому, якому довіряєш.',
+      'Зайти можуть тільки друзі й ті, хто має посилання, — загального списку кімнат немає.',
+      'У чаті тільки текст і смайлики: посилання, номери телефонів і грубі слова ховаються самі.',
+      'Не хочеш бачити чиїсь повідомлення? Натисни на персонажа або на імʼя в чаті й обери «Не бачити повідомлень».',
+      'Листування ніде не зберігається й зникає, щойно кімнату зачинено.',
+      'Якщо хтось поводиться погано — попроси цю людину вийти й розкажи дорослому, якому довіряєш.',
     ],
     safeTitle: 'Безпека',
   },
@@ -97,6 +101,9 @@ const L = {
     placeHere: (p: PlaceText) => `You are ${p.at} ${p.emoji}`,
     placeHostNote: (p: PlaceText) => `Friends see that you are ${p.at} and can join. You can also send them the link.`,
     cafeHome: 'Go home',
+    homeHint: 'Friends who are here come along into your room.',
+    closePlace: (p: PlaceText) => `Close the ${p.name.toLowerCase()}`,
+    closeHint: 'When you close it, all guests go back to their own homes.',
     placeArrange: (p: PlaceText) => `Arrange the ${p.name.toLowerCase()}`,
     placeGuestRule: (p: PlaceText) => `Only the one who opened the ${p.name.toLowerCase()} moves the furniture here.`,
     extras: 'Voice & Discord',
@@ -125,7 +132,7 @@ const L = {
     placeNobody: (p: PlaceText) => `None of your friends are ${p.at} right now. Open it and friends will see and can come.`,
     cafeJoin: 'Join',
     cafeThere: 'you are here',
-    placeSafe: (p: PlaceText) => `Only your friends, clubs you invite and people you send the link to can see the ${p.name.toLowerCase()}, just like your room.`,
+    placeSafe: (p: PlaceText) => `Only your friends and people you send the link to can see the ${p.name.toLowerCase()}, just like your room.`,
     placeLink: (p: PlaceText) => `Invite ${p.to}`,
     placeWho: (p: PlaceText, n: number) => `${p.at[0].toUpperCase() + p.at.slice(1)} now: ${n} of ${MAX_PEOPLE}`,
     lead: 'Invite friends to your room to study or rest together. Everyone sees each other’s characters and can use the chat.',
@@ -152,10 +159,10 @@ const L = {
     leave: 'Go home',
     visiting: 'You are visiting',
     safe: [
-      'Only friends, people with the link and clubs the owner invited can come in — there is no public list of rooms.',
-      'You can write anything in the chat and send files. Open a file only if you know what it is and who sent it.',
-      'Want links, phone numbers and swear words hidden? Switch on “Safe chat” in the settings.',
-      'Messages and files are not stored anywhere and vanish once the room is closed.',
+      'Only friends and people with the link can come in — there is no public list of rooms.',
+      'The chat is text and emoji only: links, phone numbers and rude words are hidden by themselves.',
+      'Do not want to see someone’s messages? Press on their character or on their name in the chat and choose “Stop seeing messages”.',
+      'Messages are not stored anywhere and vanish once the room is closed.',
       'If someone behaves badly, ask them to leave and tell an adult you trust.',
     ],
     safeTitle: 'Safety',
@@ -192,10 +199,10 @@ export function FriendsPanel() {
           { value: 'friends' as const, label: t.tabFriends },
           { value: 'room' as const, label: t.tabVisits },
           ...PLACE_TABS.map((p) => ({ value: p, label: PLACES[p][lang].name })),
-          { value: 'clubs' as const, label: t.tabClubs },
+          ...(CLUBS ? [{ value: 'clubs' as const, label: t.tabClubs }] : []),
         ]}
       />
-      {tab === 'clubs' ? <ClubsSection /> : tab === 'room' ? <Visits /> : tab === 'cafe' || tab === 'cinema' ? <PlaceTab id={tab} key={tab} /> : <FriendsSection />}
+      {tab === 'clubs' && CLUBS ? <ClubsSection /> : tab === 'room' ? <Visits /> : tab === 'cafe' || tab === 'cinema' ? <PlaceTab id={tab} key={tab} /> : <FriendsSection />}
     </Panel>
   );
 }
@@ -310,8 +317,10 @@ function Extras({ link, place }: { link: string; place: Place | null }) {
     toast(how === 'ok' ? t.hookOk : how === 'sent' ? t.hookMaybe : t.hookFailed);
   };
   return (
-    <Card title={t.extras}>
+    <Card title={VOICE_LINK ? t.extras : t.hookLabel}>
       <div className="col">
+        {VOICE_LINK && (
+          <>
         <b className="small">{t.voiceLabel}</b>
         {voice ? (
           <div className="row" id="voice-set">
@@ -357,6 +366,8 @@ function Extras({ link, place }: { link: string; place: Place | null }) {
         <b className="small" style={{ marginTop: 6 }}>
           {t.hookLabel}
         </b>
+          </>
+        )}
         {hook ? (
           <div className="row" id="hook-set">
             <span className="grow small">{t.hookSaved}</span>
@@ -505,10 +516,21 @@ function Visits() {
             </div>
           </Card>
 
-          {net.role === 'host' && place ? (
-            <Btn kind="primary" icon="home" block onClick={leavePlace}>
-              {t.cafeHome}
-            </Btn>
+          {net.role === 'host' && place && P ? (
+            <>
+              <div className="row">
+                <Btn kind="primary" icon="home" onClick={leavePlace}>
+                  {t.cafeHome}
+                </Btn>
+                <Btn kind="error" icon="logout" className="close-place" onClick={leaveRoom}>
+                  {t.closePlace(P)}
+                </Btn>
+              </div>
+              <p className="muted small">
+                {ids.length ? t.homeHint + ' ' : ''}
+                {t.closeHint}
+              </p>
+            </>
           ) : net.role === 'host' ? (
             <>
               <div className="row">
@@ -519,7 +541,9 @@ function Visits() {
                   {t.close}
                 </Btn>
               </div>
-              <p className="muted small">{t.freshHint}</p>
+              <p className="muted small">
+                {t.freshHint} {t.closeHint}
+              </p>
             </>
           ) : (
             <Btn kind="primary" icon="home" block onClick={leaveRoom}>

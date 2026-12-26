@@ -1804,8 +1804,8 @@ input[type='range']::-moz-range-thumb {
   display: flex;
   align-items: flex-start;
   pointer-events: none;
-  /* glides from one reported spot to the next */
-  transition: left 80ms linear, top 80ms linear;
+  /* glides from one reported spot to the next, a moment behind the hand */
+  transition: left 160ms linear, top 160ms linear;
 }
 .cur span {
   margin: 12px 0 0 -2px;
@@ -1816,3 +1816,22 @@ input[type='range']::-moz-range-thumb {
   background: var(--c);
   border-radius: 2px;
 }
+
+/* ---- emoji picker (chat, diary) ---- */
+.emoji-picker { position: relative; display: inline-flex; }
+.emoji-picker-btn { width: 40px; height: 40px; border: 3px solid var(--ink, #3a2a3f); background: #fff4dc; font-size: 20px; line-height: 1; cursor: pointer; padding: 0; }
+.emoji-picker-btn:hover, .emoji-picker-btn[aria-expanded='true'] { background: #ffe2a8; }
+.emoji-picker-grid { position: absolute; left: 0; top: calc(100% + 6px); z-index: 60; display: grid; grid-template-columns: repeat(10, 30px); gap: 2px; padding: 6px; background: #fff4dc; border: 3px solid var(--ink, #3a2a3f); box-shadow: 0 6px 0 rgba(58, 42, 63, 0.25); max-width: calc(100vw - 24px); }
+.emoji-picker-grid.is-up { top: auto; bottom: calc(100% + 6px); }
+.emoji-picker-grid button { width: 30px; height: 30px; border: 0; background: none; font-size: 19px; line-height: 1; cursor: pointer; padding: 0; border-radius: 4px; }
+.emoji-picker-grid button:hover, .emoji-picker-grid button:focus-visible { background: #ffd98a; outline: none; }
+@media (max-width: 420px) { .emoji-picker-grid { grid-template-columns: repeat(8, 30px); } }
+
+/* a webcam over a person's head (engine.setFaces) */
+.who .who-face { display: block; width: 72px; height: 54px; margin: 0 auto 3px; object-fit: cover; border: 3px solid var(--ink); background: #1d1626; border-radius: 4px; }
+@media (max-width: 699px) { .who .who-face { width: 56px; height: 42px; } }
+
+/* which dance is on (1…5), in the corner of the dance button */
+.room-fab .fab-count { position: absolute; right: -7px; bottom: -7px; min-width: 16px; height: 16px; padding: 0 2px; font: 8px/16px 'Press Start 2P', monospace; text-align: center; color: #fff; background: var(--ink); }
+/* arranging the room: "Done" right on the room, so the hand need not go to the corner of the panel */
+.room-done { position: absolute; left: 10px; top: 8px; z-index: 6; }

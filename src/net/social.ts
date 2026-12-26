@@ -2,7 +2,7 @@ import { PLACES } from '../game/places';
 import { PLACE_IDS, type Place, type Status } from '../game/types';
 import { getLang } from '../i18n';
 import { cleanInterests, INTEREST, INTERESTS } from '../social/interests';
-import { MAX_PENDING, useApp, useLive, type Club, type ClubMember, type Friend } from '../state/store';
+import { dayKey, MAX_PENDING, useApp, useLive, type Club, type ClubMember, type Friend, type GiftKind } from '../state/store';
 import { AVATARS, cleanNick, cleanText, RateLimit, STATUSES } from './safety';
 import { TURN } from './trystero';
 
@@ -22,6 +22,10 @@ import { TURN } from './trystero';
  *
  * `?net=local` swaps the network for a same-browser channel (automated tests).
  */
+/** Clubs are kept out of the release: a build made with VITE_CLUBS=1 has them. Off, nothing of them is shown or connects. */
+export const CLUBS = import.meta.env.VITE_CLUBS === '1';
+export const GIFT_KINDS: readonly GiftKind[] = ['hearts', 'money', 'food'];
+
 const PARAMS = new URLSearchParams(location.search);
 const LOCAL = PARAMS.get('net') === 'local';
 const APP_ID = 'zatyshok-clubs-v1';
@@ -42,6 +46,8 @@ interface Wire extends ClubMember {
 interface Lobby {
   /** Say who we are again, to everyone there. */
   announce(): void;
+  /** Hand a parcel to the friend of this lobby; false when the friend is not there. */
+  gift(kind: GiftKind): boolean;
   leave(): void;
 }
 
@@ -95,12 +101,14 @@ const TXT = {
     opened: (n: string) => `${n} відчиняє кімнату — можна зайти в гості`,
     place: (n: string, p: Place) => `${n} ${PLACES[p].uk.at} — приєднуйся ${PLACES[p].uk.emoji}`,
     used: 'Це запрошення в друзі вже використали. Попроси нове посилання.',
+    gift: (n: string) => `${n} надсилає тобі подарунок 🎁 Він чекає біля дверей удома.`,
   },
   en: {
     friends: (n: string) => `${n} is now your friend 🙂`,
     opened: (n: string) => `${n} opened their room — you can visit`,
     place: (n: string, p: Place) => `${n} is ${PLACES[p].en.at} — come along ${PLACES[p].en.emoji}`,
     used: 'This friend invite has already been used. Ask for a new link.',
+    gift: (n: string) => `${n} sent you a parcel 🎁 It waits by the door at home.`,
   },
 };
 
@@ -130,9 +138,29 @@ function heard(kind: Kind, code: string, who: string, w: Wire): boolean {
     fixed = true;
   } else if (f.nick !== m.nick || f.avatar !== m.avatar) useApp.getState().updateFriend(code, { nick: m.nick, avatar: m.avatar });
   const before = live.friendsOnline[code];
-  if (m.room && (m.room !== before?.room || m.place !== before?.place)) live.showToast(m.place ? t.place(m.nick, m.place) : t.opened(m.nick));
+  if (m.room && (m.room !== before?.room || m.place !== before?.place) && useApp.getState().notify.friends) live.showToast(m.place ? t.place(m.nick, m.place) : t.opened(m.nick));
   useLive.setState({ friendsOnline: { ...useLive.getState().friendsOnline, [code]: m } });
   return fixed;
+}
+
+/** A parcel came through a friend's lobby: only from that friend, of a known kind, and one a day. */
+function gotGift(code: string, who: string, kind: unknown) {
+  const app = useApp.getState();
+  const f = friendOf(code);
+  if (!f?.peer || f.peer !== who || !GIFT_KINDS.includes(kind as GiftKind) || app.giftDays['g:' + code] === dayKey()) return;
+  app.setGiftDay('g:' + code);
+  app.addGift({ from: f.nick, kind: kind as GiftKind });
+  if (app.notify.friends) useLive.getState().showToast(TXT[getLang()].gift(f.nick));
+}
+
+/** Send a friend today's parcel. 'offline': the friend is not there now; 'today': one went out already today. */
+export function sendGift(code: string, kind: GiftKind): 'ok' | 'offline' | 'today' {
+  const app = useApp.getState();
+  if (app.giftDays['s:' + code] === dayKey()) return 'today';
+  if (!GIFT_KINDS.includes(kind) || !useLive.getState().friendsOnline[code] || !lobbies.get('friend:' + code)?.gift(kind)) return 'offline';
+  // shortcut: counted as sent once handed to the connection, not when the friend's browser confirms; add a receipt if parcels get lost
+  app.setGiftDay('s:' + code);
+  return 'ok';
 }
 
 function gone(kind: Kind, code: string, who: string) {
@@ -153,6 +181,7 @@ function trysteroLobby(kind: Kind, code: string): Lobby {
   let done = false;
   let leaveRoom: (() => void) | null = null;
   let announce: (() => void) | null = null;
+  let gift: ((k: GiftKind) => boolean) | null = null;
   let beat = 0;
   const limits = new Map<string, RateLimit>();
   void (async () => {
@@ -163,6 +192,13 @@ function trysteroLobby(kind: Kind, code: string): Lobby {
     if (done) return leaveRoom();
     room.onError((e) => console.warn('[zatyshok] lobby:', e.code, e.message));
     const hi = room.makeAction<string>('hi');
+    const parcel = room.makeAction<string>('gift');
+    parcel.onMessage((data, ctx) => kind === 'friend' && gotGift(code, ctx.userId, data));
+    gift = (k) => {
+      const to = Object.entries(room.getPeers()).filter(([, info]) => info.userId === friendOf(code)?.peer);
+      for (const [peerId] of to) void parcel.send(k, { target: peerId }).catch(() => undefined);
+      return to.length > 0;
+    };
     const sendTo = (peerId: string, userId: string) => void hi.send(JSON.stringify(presence(kind, code, userId)), { target: peerId }).catch(() => undefined);
     announce = () => {
       for (const [peerId, info] of Object.entries(room.getPeers())) sendTo(peerId, info.userId);
@@ -190,6 +226,7 @@ function trysteroLobby(kind: Kind, code: string): Lobby {
   })().catch((e) => console.warn('[zatyshok] lobby connection failed', e));
   return {
     announce: () => announce?.(),
+    gift: (k) => kind === 'friend' && !!gift?.(k),
     leave() {
       done = true;
       clearInterval(beat);
@@ -217,6 +254,7 @@ function localLobby(kind: Kind, code: string): Lobby {
   ch.onmessage = (e) => {
     const m = e.data as { t: string; from: string; id: string; to?: string; p?: unknown };
     if (done || !m || m.from === tab || (m.to && m.to !== tab)) return;
+    if (m.t === 'gift') return void (kind === 'friend' && gotGift(code, m.id, m.p));
     if (m.t === 'bye') {
       known.delete(m.from);
       if (![...known.values()].includes(m.id)) gone(kind, code, m.id);
@@ -245,6 +283,11 @@ function localLobby(kind: Kind, code: string): Lobby {
     announce: () => {
       for (const [t, id] of known) sendTo(t, id);
     },
+    gift(k) {
+      const to = [...known].filter(([, id]) => kind === 'friend' && id === friendOf(code)?.peer);
+      for (const [t] of to) post({ t: 'gift', p: k, to: t });
+      return to.length > 0;
+    },
     leave,
   };
 }
@@ -254,7 +297,7 @@ function sync() {
   const { friends, clubs } = useApp.getState();
   const want = new Map<string, [Kind, string]>();
   for (const f of friends) want.set('friend:' + f.code, ['friend', f.code]);
-  for (const c of clubs) want.set('club:' + c.code, ['club', c.code]);
+  if (CLUBS) for (const c of clubs) want.set('club:' + c.code, ['club', c.code]);
   for (const [key, l] of lobbies) {
     if (want.has(key)) continue;
     l.leave();

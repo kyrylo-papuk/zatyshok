@@ -144,3 +144,24 @@ export const HELP_SERVICES: HelpService[] = [
     checked: HELP_CHECKED,
   },
 ];
+
+/**
+ * Words that tell a diary entry is about not wanting to live or about hurting oneself (Ukrainian, Russian,
+ * English, with their common endings). The diary shows a warm card with the numbers above when it sees one.
+ * The check runs on the device as the text is typed; nothing about it is stored or sent.
+ */
+const CRISIS = new RegExp(
+  [
+    // Ukrainian
+    'су[її]цид', 'самогубств', 'самогубц', "(?:в|у)б['’ʼ]?(?:ити|ю|ити б) себе", 'не хоч(?:у|еться) (?:більше )?жити', 'хочу (?:по|в)мерти', 'покінч(?:ити|у) (?:і)?з собою', 'накласти на себе руки',
+    'самоушкодж', '(?:по)?ріж(?:у|ати) себе', 'порізати себе', 'краще б мене не було', 'нема(?:є)? сенсу жити',
+    // Russian
+    'суицид', 'самоубийств', 'самоубийц', 'уб(?:ить|ью) себя', 'не хоч(?:у|ется) (?:больше )?жить', 'хочу (?:умереть|сдохнуть)', 'поконч(?:ить|у) с собой', 'наложить на себя руки',
+    '(?:по)?реж(?:у|ать) себя', 'порезать себя', 'лучше бы меня не было', 'нет смысла жить',
+    // English
+    'suicid', 'kill(?:ing)? myself', '(?:want|wanna|wish) to die', 'wanna die', "(?:don['’]?t|do not) want to (?:live|be alive)", 'end(?:ing)? my life', 'end it all', 'self[- ]?harm', '(?:hurt|cut)(?:ting)? myself',
+    'better off dead', 'no reason to live',
+  ].join('|'),
+  'i',
+);
+export const crisisWords = (text: string): boolean => CRISIS.test(text.replace(/\s+/g, ' '));

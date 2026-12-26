@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AVATARS } from '../game/atlas';
 import { PRESETS, presetPic, presetRoom } from '../game/presets';
+import { configured, preload, signIn, useGoogle, whyOf } from '../google';
 import { pick, useLang, useTr } from '../i18n';
 import { cleanNick, MAX_NICK } from '../net/safety';
-import { parseFriendLink } from '../net/social';
+import { CLUBS, parseFriendLink } from '../net/social';
 import { useApp, type AgeGroup } from '../state/store';
 import { AvatarPic, Btn, cx, Icon, Seg } from './kit';
 
@@ -21,15 +22,19 @@ const L = {
     room: 'Обери кімнату',
     roomHint: 'Потім у ній можна змінити все: меблі, стіни, підлогу й вид з вікна.',
     age: 'Скільки тобі років?',
-    ageHint: 'Потрібно лише для підказок про сон.',
-    ages: { kid: 'до 13', teen: '13–17', adult: '18+' } as Record<AgeGroup, string>,
+    ageHint: 'Потрібно для підказок про сон і тривалості фокусу.',
+    ages: { kid: '11–13', teen: '14–15', adult: '16–17' } as Record<AgeGroup, string>,
+    google: 'Увійти через Google',
+    googleHint: 'Необовʼязково. Імʼя з акаунта підставиться в поле нижче — його можна змінити.',
+    googleFail: { blocked: 'Браузер не дав відкрити вікно Google. Натисни кнопку ще раз.', offline: 'Не вдалося звʼязатися з Google. Перевір інтернет і спробуй ще раз.', other: 'Вхід через Google не завершився. Можна спробувати ще раз або зайти без нього.' },
     rules: [
-      'Усе зберігається тільки в цьому браузері. Реєстрація, пошта й телефон не потрібні.',
+      'Усе зберігається тільки в цьому браузері. Пошта й телефон не потрібні.',
       'У гості й у друзі можна потрапити лише за посиланням. Не ділися посиланнями з незнайомцями.',
       'Не пиши нікому адресу, телефон, школу чи паролі.',
     ],
     go: 'Зайти в кімнату',
-    lang: 'English',
+    lang: 'UA',
+    langSwitch: 'Мова: українська. Натисни, щоб перемкнути на English',
   },
   en: {
     title: 'Zatyshok',
@@ -44,15 +49,19 @@ const L = {
     room: 'Pick a room',
     roomHint: 'You can change everything in it later: furniture, walls, floor and the view.',
     age: 'How old are you?',
-    ageHint: 'Only used for sleep tips.',
-    ages: { kid: 'under 13', teen: '13–17', adult: '18+' } as Record<AgeGroup, string>,
+    ageHint: 'Used for sleep tips and the length of focus rounds.',
+    ages: { kid: '11–13', teen: '14–15', adult: '16–17' } as Record<AgeGroup, string>,
+    google: 'Sign in with Google',
+    googleHint: 'Optional. The name from the account goes into the field below — you can change it.',
+    googleFail: { blocked: 'The browser did not let Google’s window open. Press the button again.', offline: 'Could not reach Google. Check the internet and try again.', other: 'The Google sign-in did not finish. You can try again or enter without it.' },
     rules: [
-      'Everything is saved only in this browser. No sign-up, email or phone needed.',
+      'Everything is saved only in this browser. No email or phone needed.',
       'Visits and friendships start only with a link. Do not share links with strangers.',
       'Never send anyone your address, phone, school or passwords.',
     ],
     go: 'Enter the room',
-    lang: 'Українська',
+    lang: 'EN',
+    langSwitch: 'Language: English. Press to switch to Українська',
   },
 };
 
@@ -68,7 +77,24 @@ export function Onboarding() {
   const clean = cleanNick(nick);
   const ok = nick.trim().length >= 2 && clean.length >= 2;
   const friend = parseFriendLink(location.hash);
-  const lead = location.hash.startsWith('#/r/') ? t.invited : friend ? t.befriend(friend.nick) : location.hash.startsWith('#/c/') ? t.club : t.lead;
+  const lead = location.hash.startsWith('#/r/') ? t.invited : friend ? t.befriend(friend.nick) : CLUBS && location.hash.startsWith('#/c/') ? t.club : t.lead;
+
+  // Google's window must open straight from the press (phones block it otherwise): have its script ready
+  const [gNote, setGNote] = useState('');
+  useEffect(preload, []);
+  const google = () => {
+    setGNote('');
+    signIn().then(
+      () => {
+        const first = cleanNick((useGoogle.getState().user?.name ?? '').trim().split(/\s+/)[0] ?? '');
+        if (first.length >= 2) setNick(first);
+      },
+      (e) => {
+        const why = whyOf(e);
+        setGNote(why === 'blocked' ? t.googleFail.blocked : why === 'offline' ? t.googleFail.offline : t.googleFail.other);
+      },
+    );
+  };
 
   const enter = () => {
     if (!ok) return;
@@ -90,11 +116,22 @@ export function Onboarding() {
           <h1 className="grow">
             <Icon name="home" /> {t.title}
           </h1>
-          <Btn small icon="globe" onClick={() => useApp.getState().setLang(lang === 'uk' ? 'en' : 'uk')}>
+          <Btn small icon="globe" title={t.langSwitch} aria-label={t.langSwitch} onClick={() => useApp.getState().setLang(lang === 'uk' ? 'en' : 'uk')}>
             {t.lang}
           </Btn>
         </div>
         <p>{lead}</p>
+
+        {configured() && (
+          <div className="welcome-google">
+            <Btn icon="human" block className="welcome-google-btn" onClick={google}>
+              {t.google}
+            </Btn>
+            <div className="muted small" role="status">
+              {gNote || t.googleHint}
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="label" htmlFor="nick">

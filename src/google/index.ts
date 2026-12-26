@@ -140,6 +140,14 @@ async function whoAmI() {
   useGoogle.setState({ user: { name: typeof u.name === 'string' ? u.name.slice(0, 60) : '', picture: httpsUrl(u.picture) } });
 }
 
+/**
+ * Fetch Google's sign-in script ahead of the button press: a phone opens Google's window only when nothing
+ * slow stands between the press and the window.
+ */
+export function preload() {
+  if (configured()) void loadScript().catch(() => undefined);
+}
+
 /** Sign in with a Google account (the name and picture only). */
 export async function signIn(): Promise<void> {
   await ensure(SCOPES.profile);
