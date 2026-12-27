@@ -125,38 +125,40 @@ table('table_coffee', 'Журнальний столик', 'Coffee table');
 table('table_low', 'Низький столик', 'Low table');
 
 /** Seats without a back: in the cinema whoever sits on one faces the screen, away from the viewer. */
-export const BACKLESS = new Set(['pouf', 'beanbag', 'ottoman', 'stool', 'bench']);
+export const BACKLESS = new Set(['pouf', 'beanbag', 'ottoman', 'stool', 'stool_bar', 'stool_thin', 'bench']);
+/** Chairs drawn from the front whose picture also passes for the view from behind: the sitter can face away, hidden up to the shoulders by the back. */
+export const BACKED = new Set(['chair_office_front', 'chair_boss', 'chair_round', 'chair_wood_front', 'chair_soft_front', 'chair_spindle']);
 
 // seats
 const seat = (kind: string, uk: string, en: string, face: SeatSpec['face'], slots: number[], dy = 0) => add('seats', 'floor', kind, uk, en, { seat: { face, slots, dy } });
-seat('chair_office', 'Офісне крісло', 'Office chair', 'left', [7], 1);
-seat('chair_office_b', 'Крісло на колесах', 'Swivel chair', 'left', [8], 1);
-seat('chair_office_front', 'Офісне крісло (спереду)', 'Office chair (front)', 'front', [8], 2);
-seat('chair_boss', 'Геймерське крісло', 'Gaming chair', 'front', [10], 2);
-seat('chair_round', 'Крісло з круглою спинкою', 'Round-back chair', 'front', [9], 2);
-seat('chair_wood_side', 'Стілець (збоку)', 'Chair (side)', 'left', [7], 1);
-seat('chair_soft_side', 'М’який стілець (збоку)', 'Padded chair (side)', 'left', [8], 1);
-seat('chair_wood_front', 'Стілець', 'Chair', 'front', [9.5], 2);
-seat('chair_soft_front', 'М’який стілець', 'Padded chair', 'front', [8], 2);
-seat('chair_spindle', 'Віденський стілець', 'Spindle chair', 'front', [7.5], 2);
-seat('stool', 'Табурет', 'Stool', 'front', [5.5], -6);
-seat('stool_bar', 'Барний стілець', 'Bar stool', 'front', [5.5], -6);
-seat('stool_thin', 'Високий табурет', 'Tall stool', 'front', [6], -6);
+seat('chair_office', 'Офісне крісло', 'Office chair', 'left', [9], -4.5);
+seat('chair_office_b', 'Крісло на колесах', 'Swivel chair', 'left', [9.5], -4.5);
+seat('chair_office_front', 'Офісне крісло (спереду)', 'Office chair (front)', 'front', [8], -1.5);
+seat('chair_boss', 'Геймерське крісло', 'Gaming chair', 'front', [10], -3.5);
+seat('chair_round', 'Крісло з круглою спинкою', 'Round-back chair', 'front', [9], -4.5);
+seat('chair_wood_side', 'Стілець (збоку)', 'Chair (side)', 'left', [9], -5.5);
+seat('chair_soft_side', 'М’який стілець (збоку)', 'Padded chair (side)', 'left', [9], -5.5);
+seat('chair_wood_front', 'Стілець', 'Chair', 'front', [9.5], -3.5);
+seat('chair_soft_front', 'М’який стілець', 'Padded chair', 'front', [8], -2.5);
+seat('chair_spindle', 'Віденський стілець', 'Spindle chair', 'front', [7.5], -1.5);
+seat('stool', 'Табурет', 'Stool', 'front', [5.5], -8);
+seat('stool_bar', 'Барний стілець', 'Bar stool', 'front', [5.5], -8);
+seat('stool_thin', 'Високий табурет', 'Tall stool', 'front', [6], -8);
 seat('pouf', 'Пуф', 'Pouf', 'front', [6], -1);
 seat('ottoman', 'Банкетка', 'Ottoman', 'front', [10.5], -1);
 seat('bench', 'Лавка', 'Bench', 'front', [8.5, 21.5], 0);
-seat('armchair_modern', 'Крісло', 'Armchair', 'front', [15], -1);
+seat('armchair_modern', 'Крісло', 'Armchair', 'front', [15], -3);
 seat('armchair_club', 'М’яке крісло', 'Club armchair', 'front', [16], -1);
 seat('armchair_tufted', 'Крісло з ґудзиками', 'Tufted armchair', 'front', [13.5], -1);
-seat('chair_egg', 'Крісло-кокон', 'Egg chair', 'front', [10.5], -6);
-seat('chair_scoop', 'Крісло-раковина', 'Scoop chair', 'right', [12], 1);
-seat('chair_rocking', 'Крісло-гойдалка', 'Rocking chair', 'left', [13], 0);
-seat('sofa_three', 'Диван', 'Sofa', 'front', [13, 28, 43], -1);
-seat('sofa_two', 'Диван на двох', 'Two-seat sofa', 'front', [16.5, 32.5], -1);
+seat('chair_egg', 'Крісло-кокон', 'Egg chair', 'front', [10.5], -7);
+seat('chair_scoop', 'Крісло-раковина', 'Scoop chair', 'right', [12], -1.5);
+seat('chair_rocking', 'Крісло-гойдалка', 'Rocking chair', 'left', [15], -6.5);
+seat('sofa_three', 'Диван', 'Sofa', 'front', [13, 28, 43], -3);
+seat('sofa_two', 'Диван на двох', 'Two-seat sofa', 'front', [16.5, 32.5], -3.5);
 seat('sofa_love', 'Маленький диван', 'Loveseat', 'front', [13, 28], -1);
-seat('sofa_camel', 'Диван із вигнутою спинкою', 'Camelback sofa', 'front', [16, 32], -1);
-seat('chaise', 'Кушетка', 'Chaise longue', 'front', [22, 36], -2);
-seat('beanbag', 'Крісло-мішок', 'Bean bag', 'front', [14], 0);
+seat('sofa_camel', 'Диван із вигнутою спинкою', 'Camelback sofa', 'front', [16, 32], -1.5);
+seat('chaise', 'Кушетка', 'Chaise longue', 'front', [22, 36], -2.5);
+seat('beanbag', 'Крісло-мішок', 'Bean bag', 'front', [14], -1.5);
 
 // storage
 add('storage', 'floor', 'books_tall_a', 'Книжкова шафа', 'Bookcase');

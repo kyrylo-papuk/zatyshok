@@ -1,5 +1,5 @@
 import { ATLAS, loadChar, loadImage, loadSheets, sheetsReady, spriteCanvas } from './atlas';
-import { BACKLESS, CATALOG, CELL, CELL_D, FLOOR_ROWS, FLOOR_Y, FUR, ROOM_H, ROOM_W, SILL, U, WALK, WIN, canTurn, fabricOf, gridOf, hasSwitch, newId, petName, sizeOf, spriteOf, woodOf, type ItemDef } from './catalog';
+import { BACKED, BACKLESS, CATALOG, CELL, CELL_D, FLOOR_ROWS, FLOOR_Y, FUR, ROOM_H, ROOM_W, SILL, U, WALK, WIN, canTurn, fabricOf, gridOf, hasSwitch, newId, petName, sizeOf, spriteOf, woodOf, type ItemDef } from './catalog';
 import { getLang } from '../i18n';
 import { LINES, pickOne } from './lines';
 import { css, hexRGB, lerp, mixRGB, type RGB } from './palette';
@@ -1357,9 +1357,13 @@ export class RoomEngine {
     const at = (sx: number) => item.x + (item.flip ? s.w - sx : sx) * s.k;
     if (def.seat) {
       const face = def.seat.face;
-      const turned = this.room.place === 'cinema' && BACKLESS.has(item.kind);
+      const x = Math.round(at(def.seat.slots[idx]));
+      // back to the viewer: in the cinema, and at a desk that stands behind the chair (by the wall, under the window)
+      const canTurn = BACKLESS.has(item.kind) || BACKED.has(item.kind);
+      const turned = face === 'front' && canTurn && (this.room.place === 'cinema' ? BACKLESS.has(item.kind) : !this.deskBy(item, x, false) && !!this.deskBy(item, x, true));
       const dir: Dir = face === 'front' ? (turned ? 'N' : 'S') : (face === 'left') !== !!item.flip ? 'W' : 'E';
-      return { x: Math.round(at(def.seat.slots[idx])), y: item.y + (def.seat.dy ?? 0) * s.k, dir };
+      // seen from behind there are no shins in the picture, so the body sits 8 higher to rest on the cushion
+      return { x, y: Math.round(item.y + (def.seat.dy ?? 0) * s.k) - (turned ? 8 : 0), dir };
     }
     if (def.bed?.face === 'front') return { x: Math.round(at(def.bed.slots[idx])), y: item.y, dir: 'S' };
     if (def.bed) return { x: Math.round(at(def.bed.x + 17)), y: item.y, dir: item.flip ? 'W' : 'E' };
@@ -1371,17 +1375,26 @@ export class RoomEngine {
     const def = CATALOG[item.kind];
     const s = this.seatPos(item, idx);
     if (!def?.seat || !s) return null;
+    if (def.seat.face === 'front') return this.deskBy(item, s.x, false) ?? (s.dir === 'N' ? this.deskBy(item, s.x, true) : null);
     for (const o of this.room.items) {
       const od = CATALOG[o.kind];
       if (!od?.desk || o.id === item.id) continue;
       const w = sizeOf(od, o)[0];
-      if (def.seat.face === 'front') {
-        // a table a little nearer to the viewer, in front of the knees
-        if (o.y > item.y && o.y - item.y <= 3 * CELL_D && s.x >= o.x - 6 && s.x <= o.x + w + 6) return o;
-      } else if (Math.abs(o.y - item.y) <= CELL_D) {
+      if (Math.abs(o.y - item.y) <= CELL_D) {
         const gap = s.dir === 'W' ? s.x - (o.x + w) : o.x - s.x;
         if (gap >= -30 && gap <= 48) return o;
       }
+    }
+    return null;
+  }
+
+  /** A table close to a seat that faces the viewer: a little nearer than it (in front of the knees) or, with `far`, a little further (behind its back). */
+  private deskBy(item: PlacedItem, x: number, far: boolean): PlacedItem | null {
+    for (const o of this.room.items) {
+      const od = CATALOG[o.kind];
+      if (!od?.desk || o.id === item.id) continue;
+      const gap = far ? item.y - o.y : o.y - item.y;
+      if (gap > 0 && gap <= 3 * CELL_D && x >= o.x - 6 && x <= o.x + sizeOf(od, o)[0] + 6) return o;
     }
     return null;
   }
@@ -2198,7 +2211,8 @@ export class RoomEngine {
     for (const a of actors) {
       let key = a.ry + 0.2;
       const seat = a.net.item ? r.items.find((i) => i.id === a.net.item) : undefined;
-      if (seat && a.net.pose !== 'stand' && a.net.pose !== 'walk') key = seat.y + 0.5;
+      // on a chair turned away the back of the chair is in front of the sitter
+      if (seat && a.net.pose !== 'stand' && a.net.pose !== 'walk') key = seat.y + (a.net.dir === 'N' && BACKED.has(seat.kind) ? -0.5 : 0.5);
       if (this.dragging(a)) key = 1e6;
       list.push({ key, actor: a });
     }

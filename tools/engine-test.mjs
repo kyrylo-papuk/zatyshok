@@ -158,6 +158,34 @@ for (const [kind, particle] of [['money', 'coin'], ['food', 'food'], ['hearts', 
 }
 
 check('no script errors on the page', errors.length === 0, errors.join(' | '));
+// ---- sitting: on the cushion, and facing a desk that stands by the wall ------------------------------
+const sat = await E(() => {
+  const e = window.__game.engine;
+  const app = window.__stores.app;
+  const sit = (items, id) => {
+    app.setState({ room: { ...app.getState().room, items } });
+    e.syncRoom(true);
+    e.standUp();
+    e.applyUse(items.find((i) => i.id === id), 0, false);
+    const n = e.self.net;
+    return { dir: n.dir, status: n.status, y: n.y };
+  };
+  const chair = { id: 'c', kind: 'chair_wood_front', x: 384, y: 392 };
+  return {
+    alone: sit([chair], 'c'),
+    behind: sit([chair, { id: 'd', kind: 'desk_wide', x: 360, y: 366 }], 'c'),
+    before: sit([chair, { id: 'd', kind: 'desk_wide', x: 360, y: 418 }], 'c'),
+    both: sit([chair, { id: 'd', kind: 'desk_wide', x: 360, y: 366 }, { id: 'd2', kind: 'desk_wide', x: 360, y: 418 }], 'c'),
+    sofa: sit([{ id: 's', kind: 'sofa_three', x: 384, y: 392 }, { id: 'd', kind: 'desk_wide', x: 360, y: 366 }], 's'),
+    side: sit([{ id: 'o', kind: 'chair_office', x: 384, y: 392 }], 'o'),
+  };
+});
+check('a chair with no desk near faces the viewer', sat.alone.dir === 'S' && sat.alone.status === 'rest', JSON.stringify(sat.alone));
+check('a chair before a desk by the wall: the sitter studies with the back to the viewer', sat.behind.dir === 'N' && sat.behind.status === 'study', JSON.stringify(sat.behind));
+check('a desk in front of the knees still wins, also when another stands behind', sat.before.dir === 'S' && sat.before.status === 'study' && sat.both.dir === 'S', JSON.stringify([sat.before, sat.both]));
+check('a sofa never turns its sitter away', sat.sofa.dir === 'S', JSON.stringify(sat.sofa));
+check('on a side chair the feet hang above the floor line: the body is on the cushion, not on the leg', sat.side.y <= 392 - 9, JSON.stringify(sat.side));
+
 await browser.close();
 const failed = results.filter((r) => !r).length;
 console.log(failed ? `\n${failed} of ${results.length} CHECKS FAILED` : `\nALL ${results.length} CHECKS PASSED`);
