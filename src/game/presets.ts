@@ -55,7 +55,8 @@ export const PRESETS: Preset[] = [
       it('monitor_small', 74, on('desk_wide', back), { on: true }),
       it('monitor_wide', 94, on('desk_wide', back), { on: true }),
       it('monitor_small', 120, on('desk_wide', back), { on: true }),
-      it('chair_office_b', 141, back, { fabric: 'navy' }),
+      // in front of the middle screen: whoever sits here faces the computer, back to the viewer
+      it('chair_boss', 96, second, { fabric: 'navy' }),
       it('pc_gamer', 164, back, { on: true }),
       it('tv_stand', 176, back, { wood: 'charcoal' }),
       it('tv', 177, on('tv_stand', back), { on: true }),
