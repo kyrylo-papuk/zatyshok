@@ -213,7 +213,7 @@ const cafeCats = await until(async () => {
   return ids.length === 4 && ids.every((id) => id.startsWith('cafe-cat'));
 });
 check('…with its four cats (and not her own)', cafeCats, (await probe(a, 'Object.keys(e.pets)')).join(','));
-check('…a banner says so', (await a.locator('.banner').innerText()).includes('котокафе'));
+check('…the top bar says so, and nothing lies over the room', (await a.locator('.brand').innerText()).includes('Котокафе') && (await a.locator('.room-wrap .nes-btn').count()) === 0);
 check('…she opened it, so she may rearrange it', !(await dock(a, 0).isDisabled()));
 check('…the top bar now leads home', (await cafeBtn(a).getAttribute('title')) === 'Додому');
 const deskInCafe = await a.evaluate(() => window.__game.engine.goSit(true));
@@ -230,7 +230,7 @@ check('Bohdan comes into the café', await until(async () => (await live(b, 'liv
 check('…sees the café', await until(async () => (await probe(b, 'e.room.place')) === 'cafe'));
 check('…its cats', await until(async () => (await probe(b, 'Object.keys(e.pets).length')) === 4));
 check('…is welcomed', await toasted('B', /Ласкаво просимо в котокафе! Тут Аня/));
-check('…the banner says where he is', await until(async () => (await b.locator('.banner').innerText()).includes('котокафе')));
+check('…the top bar says where he is and whose it is', await until(async () => /Котокафе · Аня/.test(await b.locator('.brand').innerText())));
 check('…and they see each other', await until(async () => (await b.locator('.who .who-nick').allTextContents()).includes('Аня') && (await a.locator('.who .who-nick').allTextContents()).includes('Богдан')));
 check('Anya hears he came in', await until(async () => (await live(a, 'live.chat.map((m) => m.text).join("|")')).includes('Богдан заходить в котокафе')));
 check('…and her café tab counts two', await (async () => {
@@ -340,7 +340,12 @@ check('…she can rearrange it again', !(await dock(a, 0).isDisabled()));
 
 // Bohdan, a guest, goes to a café of his own: he leaves her room first
 await closePanel(b);
-await cafeBtn(b).click();
+// (in somebody's room the lit button is the way home; on a phone the own café is then one more tap away)
+if (phone) {
+  await b.locator('.top-btn.is-home').click();
+  await b.locator('.top-btn.is-home').waitFor({ state: 'detached' });
+}
+await b.locator(phone ? '.top-btn.is-place' : '.top-btn.is-cafe').click();
 check('Bohdan opens a café of his own', await until(async () => (await live(b, 'live.place')) === 'cafe' && (await live(b, 'live.net.role')) === 'host' && (await live(b, 'live.net.status')) === 'open', 8000));
 check('…having left her room', await until(async () => Object.keys(await live(a, 'live.peers')).length === 0));
 check('…and Anya sees him there', await until(async () => (await live(a, `live.friendsOnline['${inv.code}']?.place`)) === 'cafe'));

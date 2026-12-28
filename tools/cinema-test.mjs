@@ -139,7 +139,7 @@ check('the top bar has a way to the cinema', (await cinemaBtn.getAttribute('titl
 await press(cinemaBtn);
 check('Anya is in the cinema, open to friends', await until(async () => (await live(a, 'live.place')) === 'cinema' && (await live(a, 'live.net.status')) === 'open'));
 check('…the room shows it, with its own cat', await until(async () => (await probe(a, 'e.room.place')) === 'cinema' && (await probe(a, 'Object.keys(e.pets).join()')) === 'cinema-cat-1'));
-check('…and the banner says so', await until(async () => /Ти у кінозалі/.test((await a.locator('.banner').textContent().catch(() => '')) ?? '')));
+check('…and the top bar says so, with one way home', (await until(async () => /Кінозал/.test((await a.locator('.brand').textContent().catch(() => '')) ?? ''))) && (await a.locator('.top-btn.is-home').count()) === 1);
 check('the screen is there, empty, with a button for YouTube', (await a.locator('.tv .tv-idle').count()) === 1 && (await a.locator('.tv iframe').count()) === 0);
 const seats = await a.evaluate(() => {
   const e = window.__game.engine;

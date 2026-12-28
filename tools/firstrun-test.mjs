@@ -51,14 +51,14 @@ await g.waitForSelector('.welcome-card');
 check('invited newcomer sees the welcome screen with the invite text', (await g.locator('.welcome-card').innerText()).includes('Тебе запросили в гості'));
 await g.locator('#nick').fill('Гість');
 await g.getByRole('button', { name: 'Зайти в кімнату' }).click();
-await g.locator('.banner').waitFor({ timeout: 10000 }).catch(() => {});
-check('…and lands in the friend’s room right after it', (await g.locator('.banner').count()) === 1, (await g.locator('.banner').count()) ? await g.locator('.banner').innerText() : 'no banner');
+await g.locator('.top-btn.is-home').waitFor({ timeout: 10000 }).catch(() => {});
+check('…and lands in the friend’s room right after it', (await g.locator('.top-btn.is-home').count()) === 1 && /У гостях/.test(await g.locator('.brand').innerText()), await g.locator('.brand').innerText());
 await g.waitForTimeout(800);
 check('owner sees the newcomer', (await p.locator('.who .who-nick').allTextContents()).includes('Гість'));
 await g.screenshot({ path: 'shots/first-3-invited.png' });
 await g.getByRole('button', { name: 'Додому' }).click();
 await g.waitForTimeout(800);
-check('"Home" brings the newcomer to their own new room', (await g.locator('.banner').count()) === 0 && (await g.locator('.dock').count()) === 1);
+check('"Home" brings the newcomer to their own new room', (await g.locator('.top-btn.is-home').count()) === 0 && (await g.locator('.brand').innerText()).trim() === 'Затишок' && (await g.locator('.dock').count()) === 1);
 await ctx.close();
 
 // ---------------------------------------------------------------- phones: the welcome card must be usable

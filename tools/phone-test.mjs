@@ -188,6 +188,36 @@ await page.locator('.chat-head').tap();
 await page.locator('.dock .dock-btn').nth(6).tap();
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/phone-7-help.png` });
+// the phone is turned sideways, in the cinema: the room has the height, the menu is a rail of icons at the left,
+// nothing lies over the room, and the empty screen stays inside the room with its buttons inside it
+await page.locator('.panel-x').tap();
+await page.setViewportSize({ width: 800, height: 330 });
+await page.evaluate(() => window.__places.goPlace('cinema'));
+await page.waitForSelector('.tv .tv-idle');
+await page.waitForTimeout(800);
+const turned = await page.evaluate(() => {
+  const box = (s) => document.querySelector(s).getBoundingClientRect();
+  const room = box('.room');
+  const tv = box('.tv');
+  const inTv = [...document.querySelectorAll('.tv-idle .tv-btn')].map((b) => b.getBoundingClientRect());
+  const btns = [...document.querySelectorAll('.dock .dock-btn')].map((b) => b.getBoundingClientRect());
+  return {
+    room: Math.round(room.height),
+    dockRight: Math.round(box('.dock').right),
+    wrapLeft: Math.round(box('.room-wrap').left),
+    seen: btns.filter((b) => b.top >= 0 && b.bottom <= innerHeight && b.width >= 40 && b.height >= 40).length,
+    over: document.querySelectorAll('.room-wrap .banner, .room-wrap .nes-btn').length,
+    home: document.querySelectorAll('.top-btn.is-home').length,
+    where: document.querySelector('.brand').textContent.trim(),
+    tvInRoom: tv.left >= room.left && tv.right <= room.right && tv.bottom <= room.bottom,
+    btnsInTv: inTv.length > 0 && inTv.every((b) => b.left >= tv.left - 1 && b.right <= tv.right + 1 && b.top >= tv.top - 1 && b.bottom <= tv.bottom + 1),
+  };
+});
+check('sideways: the room takes most of the height', turned.room >= 330 * 0.8, JSON.stringify(turned));
+check('sideways: all ten menu buttons stand at the left of the room, finger-sized, none hidden', turned.seen === 10 && turned.dockRight <= turned.wrapLeft + 1);
+check('sideways: nothing lies over the room; the top bar says where one is and has the one way home', turned.over === 0 && turned.home === 1 && turned.where === 'Кінозал');
+check('sideways: the empty cinema screen and its buttons stay inside the room', turned.tvInRoom && turned.btnsInTv);
+await page.screenshot({ path: `${out}/phone-8-sideways.png` });
 check('no script errors on the page', errors.length === 0, errors.join(' | '));
 
 await browser.close();

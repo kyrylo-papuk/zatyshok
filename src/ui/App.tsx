@@ -44,10 +44,8 @@ const L = {
     till: 'до',
     next: 'Далі',
     settings: 'Налаштування',
-    visiting: (n: string) => `Ти в гостях у ${n}`,
-    visitingSomeone: 'Ти в гостях',
-    placeHost: (at: string, n: number) => (n ? `Ти ${at} · друзів тут: ${n}` : `Ти ${at} · друзі бачать, що ти тут, і можуть прийти`),
-    placeGuest: (at: string, n: string) => `Ти ${at} · тут ${n}`,
+    visiting: (n: string) => `У гостях у ${n}`,
+    visitingSomeone: 'У гостях',
     dockPlace: { cafe: 'Кафе', cinema: 'Зал' },
     goHome: 'Додому',
     connecting: 'Заходимо в кімнату…',
@@ -72,10 +70,8 @@ const L = {
     till: 'until',
     next: 'Next',
     settings: 'Settings',
-    visiting: (n: string) => `You are visiting ${n}`,
-    visitingSomeone: 'You are visiting',
-    placeHost: (at: string, n: number) => (n ? `You are ${at} · friends here: ${n}` : `You are ${at} · your friends see you are here and can come`),
-    placeGuest: (at: string, n: string) => `You are ${at} · ${n} is here`,
+    visiting: (n: string) => `Visiting ${n}`,
+    visitingSomeone: 'Visiting',
     dockPlace: { cafe: 'Café', cinema: 'Cinema' },
     goHome: 'Go home',
     connecting: 'Entering the room…',
@@ -188,12 +184,13 @@ function Dock({ visiting }: { visiting: boolean }) {
         <button
           key={d.id}
           type="button"
-          className={cx('dock-btn', panel === d.id && 'on', d.id === 'help' && 'is-help')}
+          className={cx('dock-btn', panel === d.id && 'on', d.id === 'help' && 'is-help', d.id === 'focus' && timer && 'is-timing')}
+          title={d.id === 'edit' && away ? t.dockPlace[away] : t.dock[d.id]}
           disabled={d.id === 'edit' && visiting}
           onClick={() => useLive.getState().togglePanel(d.id)}
         >
           <Icon name={d.icon} />
-          <span>{d.id === 'focus' && timer ? <FocusLabel fallback={t.dock.focus} /> : d.id === 'edit' && away ? t.dockPlace[away] : t.dock[d.id]}</span>
+          <span className="dock-label">{d.id === 'focus' && timer ? <FocusLabel fallback={t.dock.focus} /> : d.id === 'edit' && away ? t.dockPlace[away] : t.dock[d.id]}</span>
           {d.id === 'friends' && guests > 0 && <span className="dock-badge">{guests + 1}</span>}
         </button>
       ))}
@@ -264,7 +261,6 @@ export function App() {
   const hasGuestRoom = useLive((s) => !!s.guestRoom);
   const guestPlace = useLive((s) => s.guestRoom?.place ?? null);
   const place = useLive((s) => s.place);
-  const guests = useLive((s) => Object.keys(s.peers).length);
   const visiting = net.role === 'guest';
   /** The meeting place one is in, as its owner or as a guest. */
   const where = place ?? (visiting ? guestPlace : null);
@@ -337,25 +333,29 @@ export function App() {
 
   const Body = panel ? PANELS[panel] : null;
   const waiting = visiting && !hasGuestRoom;
+  /** Not in the own room: in a place, or in somebody's room. */
+  const away = (visiting && !waiting) || !!place;
+  // where one is stands in the top bar, in place of the app's name: nothing lies over the room
+  const status = P ? (place || !hostNick ? P.name : `${P.name} · ${hostNick}`) : away ? (hostNick ? t.visiting(hostNick) : t.visitingSomeone) : t.brand;
   return (
     <div className={cx('app', panel && 'has-panel')}>
-      <header className="top">
-        <div className="brand">
-          <Icon name="home" /> {t.brand}
+      <header className={cx('top', visiting && 'is-guest')}>
+        <div className="brand" title={status}>
+          <Icon name={where ? PLACES[where].icon : away ? 'door' : 'home'} /> <span className="brand-text">{status}</span>
         </div>
         <div className="top-mid">
           <Clock />
           <LessonChip />
         </div>
-        {where && (
-          <button type="button" className="top-btn is-place" onClick={place ? leavePlace : leaveRoom} title={t.goHome}>
+        {away && (
+          <button type="button" className="top-btn is-place is-home" onClick={place ? leavePlace : leaveRoom} aria-label={t.goHome} title={t.goHome}>
             <Icon name="home" size={20} /> <span className="top-btn-label">{t.goHome}</span>
           </button>
         )}
         {/* from home to a place, and from one own place straight to the other */}
         {(!where || place) &&
           PLACE_IDS.filter((p) => p !== place).map((p) => (
-            <button type="button" key={p} className={cx('top-btn', p === 'cafe' && !place ? 'is-place' : 'is-' + p)} onClick={() => goPlace(p)} title={PLACES[p][lang].title}>
+            <button type="button" key={p} className={cx('top-btn', p === 'cafe' && !away ? 'is-place' : 'is-' + p)} onClick={() => goPlace(p)} title={PLACES[p][lang].title}>
               <Icon name={PLACES[p].icon} size={20} /> <span className="top-btn-label">{PLACES[p][lang].name}</span>
             </button>
           ))}
@@ -377,22 +377,11 @@ export function App() {
               <Btn onClick={leaveRoom}>{t.cancel}</Btn>
             </div>
           )}
-          {((visiting && !waiting) || place) && (
-            <div className="banner">
-              <Icon name={where ? PLACES[where].icon : 'door'} />
-              <span>{P ? (place ? t.placeHost(P.at, guests) : hostNick ? t.placeGuest(P.at, hostNick) : P.name) : hostNick ? t.visiting(hostNick) : t.visitingSomeone}</span>
-              {VOICE_LINK && <VoiceButton />}
-              <Btn small kind="primary" icon="home" onClick={place ? leavePlace : leaveRoom}>
-                {t.goHome}
-              </Btn>
-            </div>
-          )}
           {!waiting && <PhotoButton />}
           {!waiting && <DanceButton />}
           {!waiting && where === 'cinema' && <DiscoButton />}
-          {/* at home with the room open there is no banner: the voice button stands on its own */}
           {!waiting && <VoiceBar />}
-          {VOICE_LINK && !waiting && !visiting && !place && (
+          {VOICE_LINK && !waiting && (
             <div className="voice-float">
               <VoiceButton />
             </div>

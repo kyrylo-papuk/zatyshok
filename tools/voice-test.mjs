@@ -85,8 +85,8 @@ check('Bohdan comes in and has the same two buttons, off', (await until(async ()
 const idA = await b.evaluate(() => Object.keys(window.__stores.live.getState().peers)[0]);
 const box = await a.locator('.voice-bar').boundingBox();
 const vp = a.viewportSize();
-const home = await a.locator('.banner').boundingBox().catch(() => null);
-check('the buttons fit on the screen and do not cover the note with the way home', box.x >= 0 && box.x + box.width <= vp.width && (!home || box.x + box.width <= home.x || box.y >= home.y + home.height || box.y + box.height <= home.y), JSON.stringify([box, home]));
+const home = await a.locator('.top-btn.is-home').boundingBox().catch(() => null);
+check('the buttons fit on the screen and do not cover the way home', box.x >= 0 && box.x + box.width <= vp.width && (!home || box.x + box.width <= home.x || box.y >= home.y + home.height || box.y + box.height <= home.y), JSON.stringify([box, home]));
 check('the older link to a call somewhere else is not offered', (await a.locator('.voice-btn').count()) === 0 && (await b.locator('.voice-btn').count()) === 0);
 
 // ======================================================================== pointers, in any room

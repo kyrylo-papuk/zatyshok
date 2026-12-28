@@ -96,9 +96,9 @@ if (want('friends')) {
   await a.locator('.panel-x').click();
 
   const b = await open('g1', 'Тарас', 'taras', 'evening', hash);
-  await b.locator('.banner').waitFor({ timeout: 10000 });
+  await b.locator('.top-btn.is-home').waitFor({ timeout: 10000 });
   const c = await open('g2', 'Мія', 'mia', 'evening', hash);
-  await c.locator('.banner').waitFor({ timeout: 10000 });
+  await c.locator('.top-btn.is-home').waitFor({ timeout: 10000 });
   await a.waitForTimeout(1500);
 
   const say = async (page, text) => {
@@ -187,9 +187,9 @@ if (want('cafe')) {
   await a.evaluate(() => (window.__places.cafeLayout().weather = 'snow'));
 
   const b = await open('cafe-g1', 'Тарас', 'taras', 'evening', hash);
-  await b.locator('.banner').waitFor({ timeout: 10000 });
+  await b.locator('.top-btn.is-home').waitFor({ timeout: 10000 });
   const c = await open('cafe-g2', 'Мія', 'mia', 'evening', hash);
-  await c.locator('.banner').waitFor({ timeout: 10000 });
+  await c.locator('.top-btn.is-home').waitFor({ timeout: 10000 });
   await a.waitForTimeout(1500);
 
   // Olya and Taras study at the long table, Mia sits down with a cat
@@ -200,8 +200,7 @@ if (want('cafe')) {
   await c.evaluate(() => window.__game.engine.goSit(false));
   await until(c, 'sit');
   await a.waitForTimeout(9500); // the first-seconds hint has gone, and the snow has come
-  // the banner ("you are in the café · friends here: 2") would cover the string of lights over the window
-  await save(a, '6-cafe', ['.banner']);
+  await save(a, '6-cafe');
   await a.close();
   await b.close();
   await c.close();

@@ -113,7 +113,7 @@ if (phone) {
 await closePanel(a);
 
 await b.goto(base + q(pages.B.profile) + '#/r/' + encodeURIComponent(code));
-await b.locator('.banner').waitFor({ timeout: 8000 });
+await b.locator('.top-btn.is-home').waitFor({ timeout: 8000 });
 check('Taras comes in', await until(async () => Object.keys(await live(a, 'live.peers')).length === 1 && Object.keys(await live(b, 'live.peers')).length === 1));
 
 // ---------------------------------------------------------------- text, copying
@@ -224,7 +224,7 @@ if (phone) {
 await press(a.locator('.dock .dock-btn').nth(7));
 await press(a.locator('.side').getByRole('radio', { name: 'Кімната', exact: true }));
 // (voice is inside the app now; the link to an outside call is there only in a build made with VITE_VOICE_LINK=1)
-const voice = (p) => p.locator('.banner .voice-btn, .voice-float .voice-btn');
+const voice = (p) => p.locator('.voice-float .voice-btn');
 const voiceUi = (await a.locator('#voice-link').count()) > 0;
 if (!voiceUi) {
   check('no link to an outside voice call is offered', (await a.locator('.voice-btn').count()) === 0 && (await b.locator('.voice-btn').count()) === 0 && (await a.locator('.side .card', { hasText: 'Запрошення в Discord' }).count()) === 1);
@@ -242,7 +242,7 @@ if (!voiceUi) {
   await a.locator('#voice-link').press('Enter');
   check('a Discord invitation is taken', await until(async () => (await a.locator('#voice-set').count()) === 1 && (await live(a, 'app.voiceLink')) === 'https://discord.gg/zatyshok'));
   await closePanel(a);
-  check('the owner\'s banner gets the voice button', await until(async () => (await voice(a).count()) === 1 && (await voice(a).getAttribute('href')) === 'https://discord.gg/zatyshok'));
+  check('the owner\'s room gets the voice button', await until(async () => (await voice(a).count()) === 1 && (await voice(a).getAttribute('href')) === 'https://discord.gg/zatyshok'));
   check('…and so does the guest\'s', await until(async () => (await voice(b).count()) === 1 && (await voice(b).getAttribute('href')) === 'https://discord.gg/zatyshok' && (await voice(b).getAttribute('target')) === '_blank'), await voice(b).innerText().catch(() => 'no button'));
   await openChat(b);
   check('…and the chat header', (await b.locator('.chat-head .voice-btn').getAttribute('href')) === 'https://discord.gg/zatyshok');
@@ -251,12 +251,12 @@ if (!voiceUi) {
   check('a guest\'s own link does not replace the owner\'s', (await voice(a).getAttribute('href')) === 'https://discord.gg/zatyshok' && (await voice(b).getAttribute('href')) === 'https://discord.gg/zatyshok');
   if (phone) {
     const bar = await b.evaluate(() => {
-      const el = document.querySelector('.banner');
+      const el = document.querySelector('.voice-float');
       return { fits: el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= window.innerWidth + 1, page: document.documentElement.scrollWidth <= window.innerWidth + 1 };
     });
-    check('phone: the banner with the voice button fits', bar.fits && bar.page, JSON.stringify(bar));
+    check('phone: the voice button fits', bar.fits && bar.page, JSON.stringify(bar));
     toasts.B.length = 0;
-    await b.waitForTimeout(4500); // the last toast has gone: a clean picture of the banner
+    await b.waitForTimeout(4500); // the last toast has gone: a clean picture
     await b.screenshot({ path: 'shots/test/chat-phone-voice.png' });
     const tap = await b.evaluate(() => {
       const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();

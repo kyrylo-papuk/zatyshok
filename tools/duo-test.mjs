@@ -45,7 +45,7 @@ check('owner gets an invite link', link.includes('#/r/') && code.length >= 6, co
 // --- B follows the link
 const t0 = Date.now();
 await b.goto(base + q('b') + '#/r/' + encodeURIComponent(code));
-await b.locator('.banner').waitFor({ timeout: real ? 90000 : 8000 });
+await b.locator('.top-btn.is-home').waitFor({ timeout: real ? 90000 : 8000 });
 check('guest enters the room', true, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
 await b.waitForTimeout(real ? 4000 : 1200);
 const tags = async (p) => p.locator('.who .who-nick').allTextContents();
@@ -98,8 +98,8 @@ await b.screenshot({ path: `shots/test/duo-${real ? 'real' : 'local'}-guest.png`
 // --- the owner asks the guest to leave
 await a.locator('.dock .dock-btn').nth(7).click();
 await a.getByRole('button', { name: 'Попросити вийти' }).first().click();
-await b.locator('.banner').waitFor({ state: 'detached', timeout: real ? 30000 : 5000 }).catch(() => {});
-check('removed guest is back home', (await b.locator('.banner').count()) === 0 && !(await b.evaluate(() => location.hash)).includes('/r/'));
+await b.locator('.top-btn.is-home').waitFor({ state: 'detached', timeout: real ? 30000 : 5000 }).catch(() => {});
+check('removed guest is back home', (await b.locator('.top-btn.is-home').count()) === 0 && !(await b.evaluate(() => location.hash)).includes('/r/'));
 // (the news that the guest left can take a moment longer when several tests run at once)
 const gone = await a
   .waitForFunction(() => ![...document.querySelectorAll('.who .who-nick')].some((el) => el.textContent === 'Тарас'), null, { timeout: real ? 15000 : 5000 })

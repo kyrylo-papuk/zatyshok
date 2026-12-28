@@ -186,7 +186,10 @@ function usePlayer(v: string, frame: React.RefObject<HTMLIFrameElement | null>) 
   return { ui, cmd };
 }
 
-const narrow = () => window.innerWidth < 700;
+/** A phone held sideways (the same sizes as the stylesheet's): the screen in the room is too low for a video with its remote. */
+const low = () => window.innerHeight <= 520 && window.innerWidth >= 480 && window.innerWidth <= 960 && window.innerWidth > window.innerHeight;
+/** A phone held upright: the screen is docked at the top of the room view. */
+const narrow = () => window.innerWidth < 700 && !low();
 /** Somebody's screen on the cinema screen; the own one is shown without sound. */
 function ShareTile({ share, nick, muted, vol, wait, stop, onSilent }: { share: Share; nick: string; muted: boolean; vol: number; wait: string; stop: string; onSilent(): void }) {
   const el = useRef<HTMLVideoElement>(null);
@@ -257,6 +260,12 @@ export function Tv() {
   useEffect(() => {
     if (!active && !narrow()) setBig(false);
     if (!active) setFs(false);
+    // …and on a phone held sideways a video starts over the whole room view (the button on the remote makes it small again)
+    if (active && low()) setBig(true);
+    // the phone is turned while the screen is empty: docked when upright, in the room when sideways
+    const turn = () => !active && setBig(narrow());
+    window.addEventListener('resize', turn);
+    return () => window.removeEventListener('resize', turn);
   }, [active]);
   // leaving the cinema ends the own show
   useEffect(() => stopShare, []);

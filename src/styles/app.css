@@ -116,6 +116,15 @@ button {
   color: #ffdca6;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
   white-space: nowrap;
+  min-width: 0;
+}
+.brand .ico {
+  flex: none;
+}
+/* the app's name at home; away from home, where one is ("Кінозал", "У гостях у …"), cut short if it is long */
+.brand-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .top-mid {
   flex: 1;
@@ -238,23 +247,6 @@ button {
 .room-note h2 {
   font-size: 12px;
   color: #ffdca6;
-}
-.banner {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px 6px 12px;
-  font-weight: 700;
-  color: var(--ink);
-  background: var(--paper);
-  border: 4px solid var(--ink);
-  clip-path: var(--corners);
-  white-space: nowrap;
 }
 .hint {
   position: absolute;
@@ -1160,15 +1152,9 @@ input[type='range']::-moz-range-thumb {
   background: #ffe7bd;
   opacity: 1;
 }
-.banner ~ .photo-fab {
-  top: 64px;
-}
 /* the dance button sits under the camera */
 .dance-fab {
   top: 56px;
-}
-.banner ~ .dance-fab {
-  top: 112px;
 }
 .dance-fab.on,
 .disco-fab.on {
@@ -1177,9 +1163,6 @@ input[type='range']::-moz-range-thumb {
 }
 .disco-fab {
   top: 104px;
-}
-.banner ~ .disco-fab {
-  top: 160px;
 }
 /* the screen fills the room: nothing to dance in. On a phone it is only docked on top and the hall stays in
    sight under it: there the two buttons move down */
@@ -1218,6 +1201,10 @@ input[type='range']::-moz-range-thumb {
   top: 8px;
   left: 10px;
   z-index: 5;
+}
+/* in a shared room the microphone and camera buttons stand in that corner: the link goes under them */
+.voice-bar ~ .voice-float {
+  top: 56px;
 }
 .share-btn {
   margin-top: 8px;
@@ -1354,6 +1341,8 @@ input[type='range']::-moz-range-thumb {
     width: 68px;
   }
   .hint {
+    /* above the chat button and the tools in the bottom corners */
+    bottom: 64px;
     width: max-content;
     max-width: calc(100% - 16px);
     white-space: normal;
@@ -1366,23 +1355,13 @@ input[type='range']::-moz-range-thumb {
   .top-btn-label {
     display: none;
   }
-  /* the banner over the room (visiting, the café) wraps instead of running off the screen */
-  .banner {
-    width: max-content;
-    max-width: calc(100% - 12px);
-    white-space: normal;
-    font-size: 13px;
-    line-height: 1.25;
+  .top {
+    gap: 6px;
   }
-  .banner .nes-btn {
-    flex: none;
-  }
-  /* the voice button keeps only its headphones here, so that the words beside it have room */
-  .banner .voice-btn > span:not(.ico) {
+  /* in somebody's room the top bar says whose it is: the own café and cinema are one step away, from home */
+  .top.is-guest .top-btn.is-cafe,
+  .top.is-guest .top-btn.is-cinema {
     display: none;
-  }
-  .banner .voice-btn {
-    padding: 6px 8px;
   }
   /* While furnishing, the room is small and this strip would cover its lower rows;
      the panel below says the same, and R / Del are keyboard keys anyway. */
@@ -1390,38 +1369,122 @@ input[type='range']::-moz-range-thumb {
     display: none;
   }
 }
-/* a phone held sideways: there is little height, so the panel stands beside the room (as on a computer)
-   instead of covering it, and the top bar and the dock are thinner */
-@media (max-width: 960px) and (max-height: 520px) and (orientation: landscape) {
+/* the narrowest phones: the two longest labels, «Допомога» and «Щоденник», keep clear of the button's border */
+@media (max-width: 400px) {
+  .dock .dock-btn {
+    font-size: 7px;
+  }
+}
+/* a phone held sideways: the height is the scarce thing and the sides are free. The dock stands at the left
+   edge as a rail of icons, two abreast, so that all ten are in sight; the top bar is thin; the panel stands
+   beside the room (as on a computer) instead of covering it. The room gets the whole height that is left.
+   (Not narrower than 480px: an upright phone whose keyboard has taken most of the height is not sideways.) */
+@media (min-width: 480px) and (max-width: 960px) and (max-height: 520px) and (orientation: landscape) {
+  .app {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .top {
+    grid-area: 1 / 2;
+    min-height: 0;
+    gap: 6px;
+    padding: 3px 8px 1px 4px;
+  }
+  .top-btn {
+    height: 36px;
+  }
+  .top-btn-label {
+    display: none;
+  }
+  .chip {
+    padding: 3px 8px;
+    font-size: 13px;
+  }
   .stage {
+    grid-area: 2 / 2;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr);
   }
-  .side {
-    width: min(360px, 48vw);
-    max-height: none;
-    padding: 4px 8px 4px 0;
+  .room-wrap {
+    padding: 2px 6px 4px;
   }
-  .top {
-    min-height: 0;
-    padding-top: 4px;
-    padding-bottom: 2px;
+  .room-scroll {
+    inset: 2px 6px 4px;
+  }
+  .side {
+    width: min(340px, 44vw);
+    max-height: none;
+    padding: 2px 8px 4px 0;
   }
   .dock,
   .app.has-panel .dock {
-    display: flex;
-    padding-top: 2px;
-    padding-bottom: calc(4px + env(safe-area-inset-bottom));
-    overflow-x: auto;
+    grid-area: 1 / 1 / 3 / 2;
+    display: grid;
+    grid-template-columns: repeat(2, 42px);
+    grid-auto-rows: 42px;
+    align-content: safe center;
+    gap: 4px;
+    padding: 4px 2px calc(4px + env(safe-area-inset-bottom)) 6px;
+    overflow: hidden auto;
   }
-  .dock-btn,
-  .app.has-panel .dock-btn {
-    width: 68px;
-    gap: 3px;
-    padding: 5px 2px 4px;
+  .dock .dock-btn,
+  .app.has-panel .dock .dock-btn {
+    justify-content: center;
+    gap: 2px;
+    width: auto;
+    padding: 0;
+    border-width: 3px;
+  }
+  /* the words stay for screen readers (and in the tooltip); the running timer is the one label worth its place */
+  .dock .dock-label,
+  .chat-fab > span:not(.ico):not(.dock-badge) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dock .dock-btn.is-timing .dock-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-size: 6px;
+    letter-spacing: -1px;
+  }
+  .chat-fab {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  /* the microphone and the camera one under the other, in the free strip beside the room */
+  .voice-bar-row {
+    flex-direction: column;
+    align-items: flex-start;
   }
   .chat {
-    max-height: min(70%, 340px);
+    max-height: min(80%, 340px);
+  }
+  /* the first-seconds hint keeps clear of the chat button and the tools at the sides */
+  .hint {
+    bottom: 6px;
+    width: max-content;
+    max-width: calc(100% - 130px);
+    white-space: normal;
+    text-align: center;
+  }
+  /* a video here covers the whole room view, down to its remote: nothing to dance in */
+  .room-wrap:has(.tv.is-big) .room-fab {
+    display: none;
+  }
+  /* the cinema screen over the whole window: the rail's column is given back */
+  html.cinema-full .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html.cinema-full .stage {
+    grid-area: 1 / 1;
   }
 }
 @media (pointer: coarse) {
@@ -1547,7 +1610,8 @@ input[type='range']::-moz-range-thumb {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  container-type: inline-size;
+  /* (both ways: the remote folds by the width, the empty screen drops its lines by the height) */
+  container-type: size;
   font-family: var(--body);
 }
 .tv.has-video {
@@ -1632,9 +1696,7 @@ input[type='range']::-moz-range-thumb {
   flex: none;
   align-self: stretch;
 }
-/* with a video on, the note over the room would cover its top; the way home stays in the top bar */
-.room-wrap:has(.tv.has-video) .banner,
-.room-wrap:has(.tv.is-big) .banner,
+/* the camera would lie on the picture */
 .room-wrap:has(.tv.is-big) .photo-fab {
   display: none;
 }
@@ -1789,6 +1851,27 @@ input[type='range']::-moz-range-thumb {
   .tv-idle p {
     font-size: 13px;
     line-height: 1.3;
+  }
+}
+/* a low screen (the one in the room, on a phone held sideways): the buttons alone, without the lines above them */
+@container (max-height: 190px) {
+  .tv-idle {
+    gap: 5px;
+    padding: 4px 6px;
+  }
+  .tv-idle p:not(.tv-owner) {
+    display: none;
+  }
+  .tv-idle p.tv-owner {
+    margin: 0;
+  }
+  .tv-apps {
+    gap: 4px;
+  }
+  .tv-idle .tv-btn {
+    min-height: 32px;
+    padding: 2px 6px;
+    font-size: 13px;
   }
 }
 /* other people's pointers */

@@ -9,11 +9,8 @@
 .voice-vol { width: 84px; accent-color: var(--amber); }
 .voice-unblock { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font: 700 13px/1.2 var(--body); color: var(--ink); background: var(--amber); border: 3px solid var(--ink); cursor: pointer; }
 .voice-note { margin: 6px 0 0; padding: 5px 7px; font: 600 12px/1.3 var(--body); color: var(--ink); background: var(--paper); border: 2px solid var(--ink); }
-/* on a phone the note about whose room this is runs across the top: the buttons stand under it… */
 @media (max-width: 699px) {
-  .voice-bar { top: 72px; left: 8px; }
-  /* …and where the cinema screen is docked at the top instead, in its corner */
-  .room-wrap:has(.tv.is-big) .voice-bar { top: 8px; }
+  .voice-bar { left: 8px; }
 }
 .room-wrap:has(.tv.is-big) .voice-bar:not(.is-live) { opacity: 0.75; }
 /* whoever is speaking: a green ring round the name */
@@ -29,9 +26,11 @@
 .tv-idle p.tv-owner { justify-content: center; margin: 0 0 8px; font-size: 13px; }
 @container (max-width: 460px) { .tv-bar .tv-owner > span:not(.ico) { display: none; } }
 /* on a narrow screen the remote has more buttons than one row holds: the place in the video gets a row of its own */
-@container (max-width: 520px) {
+@container (max-width: 600px) {
   .tv-bar { flex-wrap: wrap; }
   .tv-bar .tv-seek { order: -1; flex: 1 0 100%; }
+  /* (the sound button stays; a phone has its own volume keys) */
+  .tv-bar .tv-vol { display: none; }
 }
 html.cinema-full .top, html.cinema-full .dock, html.cinema-full .side, html.cinema-full .hint, html.cinema-full .room-fab, html.cinema-full .photo-fab { display: none !important; }
 /* (the room view takes the rows the menus left) */

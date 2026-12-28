@@ -144,7 +144,7 @@ check('an open room keeps the screen on too', await until(async () => (await wak
 check('a computer without a share sheet shows no "send in a messenger" button', (await a.locator('.share-btn').count()) === 0);
 await closePanel(a);
 const b = await open(desk, 'xb' + run, 'Тарас', 'taras', '#/r/' + encodeURIComponent(code));
-await b.locator('.banner').waitFor({ timeout: 8000 });
+await b.locator('.top-btn.is-home').waitFor({ timeout: 8000 });
 await until(async () => Object.keys(await live(a, 'live.peers')).length === 1);
 await a.locator('.chat-fab').click();
 const reactions = a.locator('.chat-react button');
@@ -230,10 +230,10 @@ for (const [w, h] of [[844, 390], [667, 375]]) {
     const canvas = document.querySelector('.room canvas').getBoundingClientRect();
     const room = [Math.round(Math.min(place.right, canvas.right) - Math.max(place.left, canvas.left)), Math.round(Math.min(place.bottom, canvas.bottom) - Math.max(place.top, canvas.top))];
     const panel = document.querySelector('.side').getBoundingClientRect();
-    const tops = [...document.querySelectorAll('.dock .dock-btn')].map((el) => Math.round(el.getBoundingClientRect().top));
-    return { room, beside: panel.left >= place.right - 2 && panel.right <= window.innerWidth + 1, panel: Math.round(panel.height), oneRow: Math.max(...tops) - Math.min(...tops) <= 8, page: document.documentElement.scrollWidth <= window.innerWidth + 1 && document.documentElement.scrollHeight <= window.innerHeight + 1 };
+    const btns = [...document.querySelectorAll('.dock .dock-btn')].map((el) => el.getBoundingClientRect());
+    return { room, beside: panel.left >= place.right - 2 && panel.right <= window.innerWidth + 1, panel: Math.round(panel.height), rail: document.querySelector('.dock').getBoundingClientRect().right <= place.left + 1 && btns.every((b) => b.top >= 0 && b.bottom <= window.innerHeight && b.width >= 40 && b.height >= 40), page: document.documentElement.scrollWidth <= window.innerWidth + 1 && document.documentElement.scrollHeight <= window.innerHeight + 1 };
   });
-  check(`sideways ${w}×${h}: the panel stands beside the room, which stays in view`, lay.beside && lay.room[0] >= 250 && lay.room[1] >= 150 && lay.panel >= 180 && lay.oneRow && lay.page, JSON.stringify(lay));
+  check(`sideways ${w}×${h}: the panel stands beside the room, which stays in view, the menu is a rail of finger-sized icons at the left`, lay.beside && lay.room[0] >= 250 && lay.room[1] >= 150 && lay.panel >= 180 && lay.rail && lay.page, JSON.stringify(lay));
   if (w === 844) await s.screenshot({ path: 'shots/test/extras-sideways.png' });
   await side.close();
 }
