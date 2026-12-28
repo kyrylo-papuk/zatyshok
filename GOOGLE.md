@@ -91,7 +91,7 @@ Clients → Create client**):
 1. Тип: **Web application**.
 2. **Authorized JavaScript origins** — адреса, с которых открывается сайт, без пути и без `/` в конце:
    - `http://localhost:5173` (чтобы работало на твоём ноутбуке);
-   - адрес опубликованного сайта, например `https://kyrylo-papuk.github.io` (добавишь, когда сайт будет
+   - адрес опубликованного сайта, сейчас это `https://zatyshok.website` (добавишь, когда сайт будет
      выложен).
 3. **Authorized redirect URIs** оставь пустым.
 4. **Create** → скопируй строку вида `1234567890-abc….apps.googleusercontent.com`.
